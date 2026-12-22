@@ -164,7 +164,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
               </figure>
               <div style={{ flex: "1 1 min(100%,280px)", display: "flex", flexWrap: "wrap", gap: 14 }}>
                 <figure className="lp-fig" style={{ flex: "1 1 min(100%,220px)", minHeight: "clamp(180px,24vw,250px)" }}>
-                  <Image src="/uploads/assets-1792344398893-10qe.jpg" alt={c.alt2} fill sizes="(min-width: 1024px) 30vw, 100vw" style={{ objectPosition: "center 40%" }} />
+                  <Image src="/uploads/kitchenette-2026.webp" alt={c.alt2} fill sizes="(min-width: 1024px) 30vw, 100vw" style={{ objectPosition: "center 40%" }} />
                 </figure>
                 <figure className="lp-fig" style={{ flex: "1 1 min(100%,220px)", minHeight: "clamp(180px,24vw,250px)" }}>
                   <Image src="/uploads/assets-1792344398884-f06p.png" alt={c.alt3} fill sizes="(min-width: 1024px) 30vw, 100vw" />
