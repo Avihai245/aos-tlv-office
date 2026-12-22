@@ -252,6 +252,9 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .cookie-note a { color: #e8d6ae; text-decoration: underline; text-underline-offset: 3px; display: inline-block; min-height: 24px }
 .cookie-note button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--gold); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer }
 .cookie-note button:hover { background: var(--gold-l) }
+.cookie-note .acts { flex: none; display: flex; gap: 8px }
+.ftr button.cookie-set, .lp-ftr button.cookie-set { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start }
+@media (max-width: 480px) { .cookie-note.ask { flex-direction: column; align-items: stretch; padding: 12px 14px } .cookie-note.ask .acts button { flex: 1 } }
 @media (max-width: 480px) { .cookie-note { gap: 10px; padding: 8px 8px 8px 14px; font-size: 13.5px } .cookie-note button { padding: 0 14px } }
 @media (max-width: 760px) { body:has(.cookie-note) .a11y-fab { bottom: 96px !important } body:has(.cookie-note) .a11y-panel { bottom: 154px !important } }
 @media (prefers-reduced-motion: reduce) { .cookie-note { animation: none } }

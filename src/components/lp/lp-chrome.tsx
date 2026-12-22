@@ -1,3 +1,4 @@
+import { CookieSettings } from "@/components/cookie-settings";
 import Link from "next/link";
 import type { Lang } from "@/i18n";
 
@@ -40,6 +41,7 @@ export function LpFooter({ lang, c }: { lang: Lang; c: Foot }) {
           <Link href={`/${lang}`}>{c.toSite}</Link>
           {c.terms && <Link href={`/${lang}/terms`}>{c.terms}</Link>}
           <Link href={`/${lang}/privacy`}>{c.privacy}</Link>
+          <CookieSettings lang={lang} />
           <Link href={`/${lang}/accessibility`}>{c.a11y}</Link>
         </nav>
       </div>

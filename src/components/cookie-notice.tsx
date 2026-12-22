@@ -3,15 +3,54 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { tr, type Lang } from "@/i18n";
+import { OPEN_CONSENT, PIXEL_ON, readConsent, saveConsent, type Consent } from "@/lib/pixel";
 
 const KEY = "aos_cookie_notice";
 
 /**
- * Informational notice for the cookies the site itself sets. It collects nothing and changes nothing: the only things stored in the
- * browser are the sign-in, the chosen language and the accessibility settings, all needed to run the site. If analytics or advertising
- * tags are ever added, this has to become a real consent prompt with an equally prominent "reject" choice.
+ * With a Meta Pixel configured this is a real choice: advertising cookies load only after "agree", and "refuse" is equally prominent.
+ * Without one it is a notice about the cookies the site itself sets (sign-in, language, accessibility).
  */
 export function CookieNotice({ lang }: { lang: Lang }) {
+  return PIXEL_ON ? <ConsentPrompt lang={lang} /> : <EssentialNotice lang={lang} />;
+}
+
+function ConsentPrompt({ lang }: { lang: Lang }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!readConsent()) setOpen(true);
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_CONSENT, show);
+    return () => window.removeEventListener(OPEN_CONSENT, show);
+  }, []);
+
+  if (!open) return null;
+
+  const choose = (v: Consent) => () => {
+    saveConsent(v);
+    setOpen(false);
+  };
+
+  return (
+    <section className="cookie-note ask" role="region" aria-label={tr(lang, "בחירת עוגיות", "Cookie choice")}>
+      <p>
+        {tr(lang, "באישורכם נשתמש בעוגיות של Meta כדי למדוד ולהתאים את הפרסום שלנו.", "With your permission we use Meta cookies to measure and tailor our advertising.")}{" "}
+        <Link href={`/${lang}/privacy`}>{tr(lang, "מדיניות פרטיות", "Privacy policy")}</Link>
+      </p>
+      <div className="acts">
+        <button type="button" onClick={choose("denied")}>
+          {tr(lang, "לא מאשר/ת", "Refuse")}
+        </button>
+        <button type="button" onClick={choose("granted")}>
+          {tr(lang, "מאשר/ת", "Agree")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function EssentialNotice({ lang }: { lang: Lang }) {
   const [open, setOpen] = useState(false);
 
   // Shown after the page has loaded, so it never competes with the first paint.
