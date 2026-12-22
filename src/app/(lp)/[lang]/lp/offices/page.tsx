@@ -171,7 +171,7 @@ export default async function OfficesLanding({ params, searchParams }: PageProps
             <div className="lp-figs">
               {[
                 { src: "/uploads/aos-meeting-zoom.webp", alt: c.altRoom, t: c.cx1T, p: c.cx1P, pos: "center" },
-                { src: "/uploads/assets-1792344398893-10qe.jpg", alt: c.altKit, t: c.cx2T, p: c.cx2P, pos: "center 40%" },
+                { src: "/uploads/kitchenette-2026.webp", alt: c.altKit, t: c.cx2T, p: c.cx2P, pos: "center 40%" },
                 { src: "/uploads/assets-1792344398884-f06p.png", alt: c.altDoor, t: c.cx3T, p: c.cx3P, pos: "center" },
               ].map((f) => (
                 <figure key={f.src} className="lp-fig">

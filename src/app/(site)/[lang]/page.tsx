@@ -33,7 +33,7 @@ const HERO_WEBP = "/uploads/hero-640.webp 640w, /uploads/hero-1080.webp 1080w, /
 
 const LIB = [
   { src: "/uploads/assets-1792344398884-f06p.png", he: "דלת הכניסה למתחם AOS עם הלוגו", en: "AOS entrance door with logo" },
-  { src: "/uploads/assets-1792344398893-10qe.jpg", he: "המטבחון המשותף", en: "The shared kitchenette" },
+  { src: "/uploads/kitchenette-2026.webp", he: "המטבחון המשותף", en: "The shared kitchenette" },
 ];
 const BLD = [
   { src: "/uploads/we-out.webp", he: "הבניין מבחוץ", en: "The building from outside", row: "1 / span 2", pos: "center 40%" },

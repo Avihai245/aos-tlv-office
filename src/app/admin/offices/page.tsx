@@ -5,7 +5,14 @@ import { money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Img } from "@/lib/types";
 
-const LIBRARY: Img[] = [{ src: "uploads/931cc9ac-0ab6-4c0b-9206-25caa380dab7.JPG", he: "משרד פרטי במתחם", en: "A private office at AOS" }];
+/** Photos already on the site, offered for quick re-use. */
+const LIBRARY: Img[] = [
+  { src: "uploads/office-window-2026.webp", he: "משרד פרטי עם חלון לכל הגובה", en: "Private office with a full-height window" },
+  { src: "uploads/office-large-2026.webp", he: "משרד מרווח עם שטיח ושולחן עבודה", en: "Spacious office with a rug and a desk" },
+  { src: "uploads/office-shelves-2026.webp", he: "משרד עם מדפים מעוצבים ושולחן כפול", en: "Office with styled shelves and a double-screen desk" },
+  { src: "uploads/office-desk-2026.webp", he: "משרד פרטי עם שולחן וכיסא מנהלים", en: "Private office with a desk and an executive chair" },
+  { src: "uploads/931cc9ac-0ab6-4c0b-9206-25caa380dab7.JPG", he: "משרד פרטי במתחם", en: "A private office at AOS" },
+];
 const STATUS: Record<string, string> = { unset: "זמינות בבירור", available: "פנוי", reserved: "שמור", occupied: "מאוכלס", unavailable: "לא זמין" };
 
 export default async function OfficesAdmin({ searchParams }: PageProps<"/admin/offices">) {

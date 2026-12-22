@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 const LIBRARY: Img[] = [
   { src: "uploads/assets-1792344398884-f06p.png", he: "דלת הכניסה למתחם AOS עם הלוגו", en: "AOS entrance door with logo" },
   { src: "uploads/corridor-2026.jpg", he: "מסדרון המשרדים עם מחיצות זכוכית", en: "Office corridor with glass partitions" },
-  { src: "uploads/assets-1792344398893-10qe.jpg", he: "המטבחון המשותף", en: "The shared kitchenette" },
+  { src: "uploads/kitchenette-2026.webp", he: "המטבחון המשותף", en: "The shared kitchenette" },
 ];
 
 export default async function RoomAdmin({ searchParams }: PageProps<"/admin/room">) {
