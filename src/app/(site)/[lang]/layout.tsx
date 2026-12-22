@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { A11yWidget } from "@/components/a11y-widget";
 import { CookieNotice } from "@/components/cookie-notice";
 import { JsonLd } from "@/components/json-ld";
+import { PixelPageView } from "@/components/pixel-page-view";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { dirOf, getT, isLang, tr } from "@/i18n";
@@ -67,6 +68,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
           <SiteFooter lang={lang} t={t} c={site.settings.content} viewer={viewer} bookHref={bookHref} />
           <A11yWidget lang={lang} t={t} />
           <CookieNotice lang={lang} />
+          <PixelPageView />
         </div>
         <JsonLd data={ld} />
       </body>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { A11yWidget } from "@/components/a11y-widget";
 import { CookieNotice } from "@/components/cookie-notice";
+import { PixelPageView } from "@/components/pixel-page-view";
 import { dirOf, getT, isLang } from "@/i18n";
 import { display, frank, plex } from "@/lib/fonts";
 import { SITE_URL } from "@/lib/seo";
@@ -40,6 +41,7 @@ export default async function LpLayout({ children, params }: LayoutProps<"/[lang
           {children}
           <A11yWidget lang={lang} t={t} />
           <CookieNotice lang={lang} />
+          <PixelPageView />
         </div>
       </body>
     </html>

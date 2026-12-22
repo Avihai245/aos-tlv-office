@@ -1,3 +1,5 @@
+import { pixelEvent } from "./pixel";
+
 const KEY = "aos_utm";
 
 type DataLayerWindow = Window & { dataLayer?: Record<string, unknown>[] };
@@ -22,13 +24,14 @@ export function getUtm(): string {
 }
 
 /**
- * Pushes an event to window.dataLayer, where a tag manager can pick it up. Nothing is loaded or sent from here: without a tag manager
- * on the page this only fills an in-memory list.
+ * Pushes an event to window.dataLayer, where a tag manager can pick it up, and passes it to the Meta Pixel when one is configured and
+ * the visitor agreed to it (src/lib/pixel.ts). Otherwise nothing is loaded or sent and this only fills an in-memory list.
  */
 export function track(event: string, params: Record<string, unknown> = {}) {
   try {
     const w = window as DataLayerWindow;
     (w.dataLayer = w.dataLayer || []).push({ event, ...params, device: window.innerWidth < 768 ? "mobile" : "desktop", utm: getUtm() || undefined });
+    pixelEvent(event, params);
   } catch {
     // Tracking must never break the page.
   }

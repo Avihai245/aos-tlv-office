@@ -3,6 +3,7 @@ import type { Dict, Lang } from "@/i18n";
 import { tr } from "@/i18n";
 import { contactLinks, siteText } from "@/lib/contact";
 import type { SiteContent, Viewer } from "@/lib/types";
+import { CookieSettings } from "./cookie-settings";
 import { LangToggle } from "./header-client";
 import { navItems } from "./site-header";
 
@@ -61,6 +62,7 @@ export function SiteFooter({ lang, t, c, viewer, bookHref }: { lang: Lang; t: Di
                 {n.label}
               </Link>
             ))}
+            <CookieSettings lang={lang} />
           </nav>
           <p className="copy">© AOS</p>
         </div>

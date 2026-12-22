@@ -87,14 +87,16 @@ Links shared with the old UUID addresses redirect permanently (308) to the slug 
   They live in their own route group `(lp)` with a dark layout, are `noindex` and are not in the sitemap: they are meant for paid campaigns.
 - Campaign tags (`utm_source`, `utm_medium`, `utm_campaign`) are read from the address, kept for the visit and written on the inquiry or booking request.
   Each visit adds one to a daily counter per campaign (`lp_view`, no personal data), and events (`lp_view`, `lp_cta_click`, `select_date`, `select_time`, `begin_checkout`, `generate_lead`, `booking_request_submit`) go to `window.dataLayer` for a tag manager.
-  Nothing is loaded or sent to a third party from these pages.
+  Nothing is sent to a third party unless the Meta Pixel is configured and the visitor agreed to it.
 - The back office tab **שיווק ודפי נחיתה** (`/admin/marketing`) shows views, tour requests, booking requests and conversion by campaign and by day, and where all inquiries and bookings came from.
-- If advertising or analytics tags are added later, the cookie notice must become a real consent prompt (see below) before those tags load.
+- **Meta Pixel** (`src/lib/pixel.ts`): set `NEXT_PUBLIC_META_PIXEL_ID` in Amplify and redeploy. It loads only after the visitor agrees in the cookie prompt.
+  `generate_lead` is sent as Lead, `booking_request_submit` as Schedule, `begin_checkout` as InitiateCheckout, `lp_view` as ViewContent and `membership_request` as SubmitApplication. Account and booking pages are never reported.
 
 ## Cookie notice
 
 A small translucent notice at the bottom of the public pages (`src/components/cookie-notice.tsx`) says the site uses only essential cookies (sign-in, language, accessibility) and links to the privacy policy.
-It is informational: it stores one flag in the browser (`aos_cookie_notice`) and changes nothing else. Israel's Privacy Protection Law (Amendment 13, in force since 14 August 2025) has no cookie-specific rule,
+When `NEXT_PUBLIC_META_PIXEL_ID` is set it becomes a consent prompt with equal "agree" and "refuse" buttons, the footer gets a "Cookie settings" button, and the privacy policy gets a Meta section.
+Without it, it is informational: it stores one flag in the browser (`aos_cookie_notice`) and changes nothing else. Israel's Privacy Protection Law (Amendment 13, in force since 14 August 2025) has no cookie-specific rule,
 but non-essential tracking or advertising cookies need informed, unambiguous consent with an equally prominent way to refuse. This is not legal advice.
 
 ## Design reference
