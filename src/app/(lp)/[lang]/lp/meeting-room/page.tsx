@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
 import { preload } from "react-dom";
 import { HeroVideo } from "@/components/hero-client";
 import { LpBooking } from "@/components/lp/lp-booking";
 import { LpFooter, LpHeader, otherLangHref } from "@/components/lp/lp-chrome";
+import { LpMotion } from "@/components/lp/lp-motion";
 import { LpStickyBar } from "@/components/lp/lp-sticky-bar";
 import { LpTracker } from "@/components/lp/lp-tracker";
 import { getT, isLang } from "@/i18n";
@@ -16,6 +18,13 @@ import { pageMeta } from "@/lib/seo";
 import { availability } from "@/lib/slots-server";
 import { createClient } from "@/lib/supabase/server";
 
+// Short titles for the room's own photos. A photo added in the back office shows its description instead.
+const SHOT_TITLES: Record<string, readonly [string, string]> = {
+  "uploads/aos-meeting-zoom.webp": ["כולם סביב שולחן אחד", "Everyone at one table"],
+  "uploads/AOS8.PNG": ["מסך 75 אינץ׳ מול כולם", "A 75-inch screen for all"],
+  "uploads/aos3.JPG": ["פינה שקטה לשיחה", "A quiet corner to talk"],
+  "uploads/AOS10.jpg": ["קפה ושתייה קרה, כלולים", "Coffee and cold drinks"],
+};
 const HERO_VIDEO = process.env.NEXT_PUBLIC_HERO_VIDEO || "/uploads/hero.mp4";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/lp/meeting-room">): Promise<Metadata> {
@@ -63,7 +72,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
     { v: String(room?.capacity ?? 10), k: c.seatsK },
     { v: c.tvV, k: c.tvK },
   ];
-  const gallery = (room?.images ?? []).slice(0, 4).map((g) => ({ src: imgSrc(g.src), alt: (he ? g.he : g.en) || c.bookT }));
+  const gallery = (room?.images ?? []).slice(0, 4).map((g) => ({ src: imgSrc(g.src), alt: (he ? g.he : g.en) || c.bookT, title: SHOT_TITLES[g.src]?.[he ? 0 : 1] ?? ((he ? g.he : g.en) || c.bookT) }));
   const vatNote = settings.taxMode === "added" ? c.plusVat : settings.taxMode === "included" ? c.inclVat : c.finalP;
   const plans = room
     ? packages.map((p) => ({
@@ -119,20 +128,29 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   return (
     <>
       <LpTracker lp="room" />
+      <LpMotion />
       <LpHeader lang={lang} c={c} ctaHref="#book" langHref={otherLangHref(lang, "meeting-room", sp)} siteLinks={false} />
       <main id="main">
-        <section id="lp-hero" aria-labelledby="lp-h1" className="lp-hero tall">
+        <section id="lp-hero" aria-labelledby="lp-h1" className="lp-hero tall lux">
           <div aria-hidden="true" className="lp-hero-bg">
             <Image className="lp-photo" src={photo} alt="" fill priority sizes="100vw" style={{ objectPosition: "center 35%" }} />
             <HeroVideo src={HERO_VIDEO === "vimeo" ? undefined : HERO_VIDEO} />
           </div>
           <div aria-hidden="true" className="lp-shade" />
-          <div className="lp-hero-in">
+          <div className="lp-hero-in" data-hero>
             <p className="lp-kicker">
               <i aria-hidden="true" />
               {c.kicker}
             </p>
-            <h1 id="lp-h1">{c.h1}</h1>
+            <h1 id="lp-h1">
+              {c.h1.split(" ").map((w, i) => (
+                <Fragment key={i}>
+                  <span className="w" style={{ animationDelay: `${0.1 + i * 0.07}s` }}>
+                    {w}
+                  </span>{" "}
+                </Fragment>
+              ))}
+            </h1>
             <p className="lp-sub">{sub}</p>
             <div className="lp-cta-row">
               <div className="lp-links">
@@ -160,7 +178,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
 
         <section aria-labelledby="how-h" className="lp-sec light">
           <div className="lp-wrap lp-booking">
-            <div className="lp-col">
+            <div className="lp-col" data-rv>
               <h2 id="how-h">{c.howT}</h2>
               <ol className="lp-how">
                 {[c.how1, c.how2, c.how3].map((x) => (
@@ -189,22 +207,31 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
         </section>
 
         {gallery.length > 0 && (
-          <section aria-labelledby="g-h" className="lp-sec dark">
-            <div className="lp-wrap lp-stack">
-              <div className="lp-head">
-                <h2 id="g-h" style={{ maxWidth: 720 }}>
-                  {c.galT}
-                </h2>
-                <p className="lp-lead">{c.galSub}</p>
-              </div>
-              {/* A strip to swipe on phones, a mosaic on wide screens. */}
+          <section aria-labelledby="g-h" className="lp-sec dark lp-room">
+            <div className="lp-wrap lp-head" data-rv>
+              <h2 id="g-h" style={{ maxWidth: 720 }}>
+                {c.galT}
+              </h2>
+              <p className="lp-lead">{c.galSub}</p>
+            </div>
+            {/* With motion: a pinned stage that moves through the photos (LpMotion). Without: a strip to swipe, a mosaic on wide screens. */}
+            <div data-story style={{ "--n": gallery.length } as React.CSSProperties}>
               <div className="lp-gal" role="group" aria-labelledby="g-h" tabIndex={0}>
                 {gallery.map((g) => (
                   <figure key={g.src}>
-                    <Image src={g.src} alt={g.alt} fill sizes="(min-width: 900px) 50vw, 85vw" />
-                    <figcaption aria-hidden="true">{g.alt}</figcaption>
+                    <div className="ph">
+                      <Image src={g.src} alt={g.alt} fill sizes="100vw" />
+                    </div>
+                    <figcaption aria-hidden="true">{g.title}</figcaption>
                   </figure>
                 ))}
+                <div className="lp-ticks" aria-hidden="true">
+                  {gallery.map((g) => (
+                    <span key={g.src}>
+                      <i />
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
           </section>
@@ -212,7 +239,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
 
         <section aria-labelledby="inc-h" className="lp-sec light">
           <div className="lp-wrap lp-stack" style={{ gap: 32 }}>
-            <div style={{ maxWidth: 720 }}>
+            <div style={{ maxWidth: 720 }} data-rv>
               <p className="lp-eyebrow">
                 <i aria-hidden="true" />
                 {c.incK}
@@ -220,8 +247,8 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
               <h2 id="inc-h">{c.incT}</h2>
             </div>
             <ul className="lp-incs">
-              {inc.map((x) => (
-                <li key={x.h}>
+              {inc.map((x, i) => (
+                <li key={x.h} data-rv style={{ transitionDelay: `${(i % 3) * 0.09}s` }}>
                   <span className="lp-ic" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" style={{ strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }}>
                       <path d={x.ic} />
@@ -238,10 +265,10 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
         {plans.length > 0 && (
           <section aria-labelledby="price-h" className="lp-sec dark">
             <div className="lp-wrap lp-stack">
-              <h2 id="price-h">{c.priceT}</h2>
+              <h2 id="price-h" data-rv>{c.priceT}</h2>
               <ul className="lp-plans">
-                {plans.map((p) => (
-                  <li key={p.id}>
+                {plans.map((p, i) => (
+                  <li key={p.id} data-rv style={{ transitionDelay: `${i * 0.12}s` }}>
                     <h3>{p.name}</h3>
                     <p className="amt">
                       <b>{p.price}</b> <span>{vatNote}</span>
@@ -258,7 +285,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                   </li>
                 ))}
               </ul>
-              <p className="lp-strip">
+              <p className="lp-strip" data-rv>
                 <span>
                   <b>{c.memK}</b>{" "}
                   {he
@@ -272,7 +299,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
 
         <section aria-labelledby="faq-h" className="lp-sec white">
           <div className="lp-wrap lp-two" style={{ gap: "clamp(28px,5vw,72px)" }}>
-            <div className="lp-col lp-faq">
+            <div className="lp-col lp-faq" data-rv>
               <h2 id="faq-h" style={{ fontSize: "clamp(28px,3.2vw,44px)" }}>
                 {c.faqT}
               </h2>
@@ -288,7 +315,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                 ))}
               </div>
             </div>
-            <div className="lp-col lp-loc">
+            <div className="lp-col lp-loc" data-rv>
               <h2>{c.locT}</h2>
               <p className="addr">{s.address}</p>
               <p className="hrs">

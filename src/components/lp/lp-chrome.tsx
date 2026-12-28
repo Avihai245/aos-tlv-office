@@ -12,7 +12,7 @@ export function LpHeader({ lang, c, ctaHref, langHref, siteLinks = true }: { lan
       <a href={ctaHref} className="lp-skip">
         {c.skip}
       </a>
-      <header className="lp-hdr">
+      <header className={siteLinks ? "lp-hdr" : "lp-hdr solo"}>
         <div className="lp-wrap">
           {siteLinks ? (
             <Link href={`/${lang}`} aria-label="AOS" className="lp-logo">
