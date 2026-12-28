@@ -50,15 +50,15 @@ Deno.serve(async (req) => {
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   const { data: ok } = await db.rpc("notify_secret_ok", { p_secret: given });
   if (ok !== true) return json({ err: "auth" }, 401);
-  const missing = ["SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "SES_REGION"].filter((k) => !env(k));
-  if (missing.length) return json({ err: "config", missing }, 503);
+  const { data: ses } = await db.rpc("ses_config"); // key and region, kept in Vault by the function ses-setup
+  if (!ses?.ses_access_key_id || !ses.ses_secret_access_key || !ses.ses_region) return json({ err: "config" }, 503);
 
   const p = (await req.json().catch(() => null)) as Payload | null;
   if (!p || (p.type !== "booking" && p.type !== "inquiry")) return json({ err: "type" }, 400);
   const m = compose(p);
   const utf8 = (Data: string) => ({ Data, Charset: "UTF-8" });
-  const region = env("SES_REGION");
-  const aws = new AwsClient({ accessKeyId: env("SES_ACCESS_KEY_ID"), secretAccessKey: env("SES_SECRET_ACCESS_KEY"), region, service: "ses", retries: 2 });
+  const region = ses.ses_region;
+  const aws = new AwsClient({ accessKeyId: ses.ses_access_key_id, secretAccessKey: ses.ses_secret_access_key, region, service: "ses", retries: 2 });
   const res = await aws.fetch(`https://email.${region}.amazonaws.com/v2/email/outbound-emails`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
