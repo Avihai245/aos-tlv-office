@@ -12,11 +12,13 @@ const VIMEO = "https://player.vimeo.com/video/1240299050?background=1&autoplay=1
  * Background loop behind the hero. It starts only after the page has painted, so it never competes with the hero photo,
  * and stays out of the way when the visitor asked for reduced motion or data saving.
  *
+ * `small` is an optional portrait cut for phones.
+ *
  * With `src` (a self-hosted muted MP4) it uses a plain <video>, which autoplays on every phone. Without it, the Vimeo player is used.
  * Phones may block autoplay (Low Power Mode, data savers); playback is then retried on the first touch or scroll, and the poster
  * photo stays visible until real frames are playing.
  */
-export function HeroVideo({ src }: { src?: string }) {
+export function HeroVideo({ src, small }: { src?: string; small?: string }) {
   const [on, setOn] = useState(false);
   const [playing, setPlaying] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
@@ -69,7 +71,7 @@ export function HeroVideo({ src }: { src?: string }) {
       <video
         ref={video}
         className={playing ? "hero-vid on" : "hero-vid"}
-        src={src}
+        src={small && window.matchMedia("(max-width: 760px)").matches ? small : src}
         muted
         loop
         autoPlay

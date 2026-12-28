@@ -156,6 +156,20 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .seg button { flex: 1; min-height: 42px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font-size: 15px; font-weight: 500; cursor: pointer }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px rgba(17, 18, 20, 0.14); font-weight: 600 }
 
+/* Sign-in panel (its layout is in booking.css and lp.css) */
+.auth-wait { min-height: 330px }
+.btn-google { width: 100%; height: 54px; border-color: var(--field); font-weight: 600 }
+.auth-box .or { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--g2) }
+.auth-box .or i { flex: 1; height: 1px; background: var(--line) }
+.auth-hint { display: block; margin-top: 6px; font-size: 14px; color: var(--g2) }
+.auth-form > .auth-hint { margin-top: -4px; text-align: center }
+.auth-sent { margin: 0; font-size: 16px; line-height: 1.5; color: var(--g1) }
+.auth-sent bdi { font-weight: 600; color: var(--ink); overflow-wrap: anywhere }
+.input.auth-code { height: 60px; text-align: center; font-size: 26px; font-weight: 600; letter-spacing: 0.3em }
+.auth-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 22px }
+.auth-links .link-btn { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: 500 15px var(--font-body); cursor: pointer; text-decoration: underline; text-underline-offset: 4px }
+.auth-links .link-btn:disabled { color: var(--g2); text-decoration: none; cursor: default }
+
 /* Header */
 .hdr { position: sticky; top: 0; z-index: 40; background: #fff; border-bottom: 1px solid var(--line) }
 .hdr-desk { height: 72px; padding: 0 clamp(16px, 4vw, 40px); box-sizing: border-box; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px }

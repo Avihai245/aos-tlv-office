@@ -56,9 +56,15 @@ A new setup command needs a new token: insert its SHA-256 into `private.ses_setu
 The database proves itself to the function with the Vault secret `notify_secret`. Until SES is connected, `notify_webhook_url` points to a Zapier workflow;
 to switch, set it to `https://<project ref>.supabase.co/functions/v1/notify-office`. Results: `select * from net._http_response order by created desc`.
 
+## Ways to sign in
+The sign-in panel asks what is on and shows only that, so nothing needs a deploy to appear or disappear (`src/lib/auth-methods.ts`).
+- **Google**: on as soon as the provider is enabled in Auth → Providers → Google with a Client ID and secret. Authorized redirect URI in Google: `https://<project ref>.supabase.co/auth/v1/callback`. The site's address must be in Auth → URL Configuration → Redirect URLs. Hidden inside other apps' browsers (Instagram, Facebook), where Google refuses sign-in.
+- **Code by email**: Edge Function `functions/login-code` (deploy with JWT verification off) gets a one-time code from Supabase Auth and sends it through Amazon SES. It needs the SES key in Vault (see `functions/ses-setup`), aostlv.com verified and SES out of its sandbox, or codes reach only confirmed addresses. Then: `update private.switches set is_on = true where name = 'login_code'`. Limits: one a minute and 6 an hour per address, 20 an hour per visitor, 300 a day.
+- **Password**: always there.
+
 ## Before launch
 - Auth → SMTP: connect a real email provider (the built-in sender only reaches team members and is rate limited). Keep email confirmation on.
-- Auth → Providers → Google: add the Client ID/secret.
+- Auth → Providers → Google: add the Client ID/secret (see Ways to sign in).
 - Payment provider: webhook → server verifies signature → `record_payment` with the service role. Card forms must be the provider's hosted fields.
 - Confirm prices (`rooms.price`, `price_half`, `price_day`) and VAT (`settings.tax_mode`, currently `none`) with the accountant.
 - The Supabase linter reports `*_security_definer_function_executable` warnings for the RPCs above. This is intentional: each one checks `auth.uid()` / `private.is_admin()` itself.
