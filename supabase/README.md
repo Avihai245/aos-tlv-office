@@ -53,8 +53,8 @@ The Edge Function `functions/notify-office` sends the email through Amazon SES, 
 (`ses_access_key_id`, `ses_secret_access_key`, `ses_region`) and are put there by `functions/ses-setup`: a one-time command, run in AWS CloudShell, sets up
 aostlv.com in SES (DKIM, MAIL FROM `bounce.aostlv.com`), creates the IAM user `aos-office-mailer`, which may only send as that address, and hands over its key.
 A new setup command needs a new token: insert its SHA-256 into `private.ses_setup` with an expiry.
-The database proves itself to the function with the Vault secret `notify_secret`. Until SES is connected, `notify_webhook_url` points to a Zapier workflow;
-to switch, set it to `https://<project ref>.supabase.co/functions/v1/notify-office`. Results: `select * from net._http_response order by created desc`.
+The database proves itself to the function with the Vault secret `notify_secret`. `notify_webhook_url` points to
+`https://<project ref>.supabase.co/functions/v1/notify-office`. Results: `select * from net._http_response order by created desc`.
 
 ## Ways to sign in
 The sign-in panel asks what is on and shows only that, so nothing needs a deploy to appear or disappear (`src/lib/auth-methods.ts`).
