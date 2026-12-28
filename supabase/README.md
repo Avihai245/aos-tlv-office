@@ -48,10 +48,11 @@ Further admins and tenant accounts are added from the back office (`/admin/team`
 
 ## Email alerts for new requests
 Every new row in `inquiries` and every booking that becomes `pending_payment` is posted (`pg_net`, triggers `inquiries_notify` and `bookings_notify`)
-to a webhook that emails the office. The recipient is set in the Zapier workflow "AOS - התראה על בקשה חדשה מהאתר", not here.
-The webhook address is a secret: it lives in Vault as `notify_webhook_url` and must not be committed. Without it nothing is sent, and a failed
-alert never blocks the visitor. Delivery results: `select * from net._http_response order by created desc`.
-Email by Zapier sends up to 5 emails a day on a free plan and 10 an hour on a paid one.
+to the address kept in Vault as `notify_webhook_url` (a secret, never commit it). A failed alert never blocks the visitor.
+The Edge Function `functions/notify-office` sends the email through Amazon SES, from office@aostlv.com to the office. It needs three Edge Function
+secrets: `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` (an IAM user allowed only `ses:SendEmail`) and `SES_REGION`, and aostlv.com verified in SES.
+The database proves itself to the function with the Vault secret `notify_secret`. Until SES is connected, `notify_webhook_url` points to a Zapier workflow;
+to switch, set it to `https://<project ref>.supabase.co/functions/v1/notify-office`. Results: `select * from net._http_response order by created desc`.
 
 ## Before launch
 - Auth → SMTP: connect a real email provider (the built-in sender only reaches team members and is rate limited). Keep email confirmation on.
