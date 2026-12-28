@@ -46,6 +46,13 @@ Further admins and tenant accounts are added from the back office (`/admin/team`
 ## Storage
 `site-images` is a public bucket for photos uploaded from the back office (5 MB, JPEG/PNG/WebP). Only admins can write to it.
 
+## Email alerts for new requests
+Every new row in `inquiries` and every booking that becomes `pending_payment` is posted (`pg_net`, triggers `inquiries_notify` and `bookings_notify`)
+to a webhook that emails the office. The recipient is set in the Zapier workflow "AOS - התראה על בקשה חדשה מהאתר", not here.
+The webhook address is a secret: it lives in Vault as `notify_webhook_url` and must not be committed. Without it nothing is sent, and a failed
+alert never blocks the visitor. Delivery results: `select * from net._http_response order by created desc`.
+Email by Zapier sends up to 5 emails a day on a free plan and 10 an hour on a paid one.
+
 ## Before launch
 - Auth → SMTP: connect a real email provider (the built-in sender only reaches team members and is rate limited). Keep email confirmation on.
 - Auth → Providers → Google: add the Client ID/secret.
