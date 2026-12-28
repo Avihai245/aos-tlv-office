@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
 import { addDays, dowOf, fmtLong, money, pad, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import type { RoomCopy } from "@/lib/lp-copy";
@@ -35,7 +35,7 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
   const member = !!viewer?.isMember;
 
   const [slotsBy, setSlotsBy] = useState<Record<string, Slot[]>>({ p3: initialSlots });
-  const [pkg, setPkg] = useState<string | null>(null);
+  const [pkg, setPkg] = useState<string | null>(() => packages.find((p) => p.id === "p3")?.id ?? null);
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [start, setStart] = useState<number | null>(null);
   const [step, setStep] = useState<"pick" | "details" | "done">("pick");
@@ -62,7 +62,8 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
     });
   }, [list, room.hours, today]);
   const date = pickedDate && days.some((d) => d.k === pickedDate && d.st === "open") ? pickedDate : days.find((d) => d.st === "open")?.k ?? null;
-  const slots = pkg && date ? list.filter((s) => s.day === date) : [];
+  const loading = !!pkg && !slotsBy[pkg];
+  const slots = pkg && date && !loading ? list.filter((s) => s.day === date) : [];
   const chosen = pkg && date && start !== null ? slots.find((s) => s.start === start && s.state === "free") ?? null : null;
   const end = chosen && pk ? chosen.start + pk.hours : null;
 
@@ -87,6 +88,19 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
     setHint(false);
     if (!slotsBy[p.id]) void loadPkg(p.id);
   };
+
+  // The price cards elsewhere on the page link here with data-pkg, so the length is already chosen on arrival.
+  useEffect(() => {
+    const click = (e: MouseEvent) => {
+      const id = (e.target as Element | null)?.closest?.("[data-pkg]")?.getAttribute("data-pkg");
+      const p = packages.find((x) => x.id === id);
+      if (!p || busy || step === "done") return;
+      setStep("pick");
+      pickPkg(p);
+    };
+    document.addEventListener("click", click);
+    return () => document.removeEventListener("click", click);
+  });
 
   async function book(userId: string) {
     if (!chosen || end === null || !userId) return;
@@ -160,9 +174,9 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
           <p>{c.bookSub}</p>
         </div>
         <div className="lp-price">
-          <b>{money(member ? Math.round(room.price * (1 - cfg.memberDiscount) * 100) / 100 : room.price)}</b>
+          <b>{pk ? priceOf(pk) : money(member ? Math.round(room.price * (1 - cfg.memberDiscount) * 100) / 100 : room.price)}</b>
           <span>
-            {c.per3k} · {vatNote}
+            {pk && pk.id !== "p3" ? (he ? pk.nameHe : pk.nameEn) : c.per3k} · {vatNote}
           </span>
         </div>
       </div>
@@ -221,7 +235,11 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
               {packages.map((p) => (
                 <button key={p.id} type="button" className="lp-pk" aria-pressed={p.id === pkg} onClick={() => pickPkg(p)}>
                   <b>{he ? p.nameHe : p.nameEn}</b>
-                  <span>{p.starts.map((s) => `${pad(s)}–${pad(s + p.hours)}`).join(" · ")}</span>
+                  <span className="hrs">
+                    {p.starts.map((s) => (
+                      <bdi key={s} dir="ltr">{`${pad(s)}–${pad(s + p.hours)}`}</bdi>
+                    ))}
+                  </span>
                   <b>{priceOf(p)}</b>
                 </button>
               ))}
@@ -234,7 +252,12 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
               {date ? ` · ${dayLabel(date)}` : ""}
             </b>
             {!pkg && <p className="lp-empty">{c.pkFirst}</p>}
-            {pkg && date && !slots.some((s) => s.state === "free") && <p className="lp-empty soft">{c.noSlots}</p>}
+            {loading && (
+              <p role="status" className="lp-empty soft">
+                {c.loading}
+              </p>
+            )}
+            {pkg && date && !loading && !slots.some((s) => s.state === "free") && <p className="lp-empty soft">{c.noSlots}</p>}
             <div role="group" aria-label={c.pickTime} className="lp-slots">
               {slots.map((s) => {
                 const free = s.state === "free";
