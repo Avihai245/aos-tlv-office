@@ -181,6 +181,4 @@ body.lp:has(.lp-bar) .a11y-panel { bottom: 146px }
 .lp .auth-box { display: flex; flex-direction: column; gap: 16px; max-width: none }
 .lp .auth-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px }
 .lp .auth-form .full { grid-column: 1 / -1 }
-.lp .or { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--g2) }
-.lp .or i { flex: 1; height: 1px; background: var(--line) }
 .lp .ok-note { background: var(--ok-bg); color: var(--ok); border-radius: 10px; padding: 10px 14px; font-size: 15px }

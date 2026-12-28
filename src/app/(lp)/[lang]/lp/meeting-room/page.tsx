@@ -57,10 +57,16 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   const photo = "/uploads/aos-meeting-zoom.webp";
   preload(photo, { as: "image", fetchPriority: "high" });
 
+  // The slot chosen before signing in, when the visitor comes back from Google or an email link.
+  const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+  const pkg = packages.find((p) => p.id === one(sp.p))?.id ?? null;
+  const picked = pkg && /^\d{4}-\d{2}-\d{2}$/.test(one(sp.d)) && /^\d{1,2}(\.5)?$/.test(one(sp.s));
+  const initial = picked ? { pkg, date: one(sp.d), start: Number(one(sp.s)) } : { pkg: null, date: null, start: null };
+
   let initialSlots: Awaited<ReturnType<typeof availability>> = [];
   if (room) {
     const supabase = await createClient();
-    initialSlots = await availability(supabase, !!viewer, room.id, todayKey(), 14, "p3");
+    initialSlots = await availability(supabase, !!viewer, room.id, todayKey(), 14, initial.pkg ?? "p3");
   }
 
   const sub = c.sub.replace("{cap}", String(room?.capacity ?? 10));
@@ -144,6 +150,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                 cfg={{ cancelHours: settings.cancelHours, requestHours: settings.requestHours, taxMode: settings.taxMode, memberDiscount: settings.memberDiscount }}
                 viewer={viewer ? { id: viewer.id, name: viewer.name, email: viewer.email, phone: viewer.phone, isMember: viewer.isMember } : null}
                 initialSlots={initialSlots}
+                initial={initial}
                 nextPath={`/${lang}/lp/meeting-room`}
               />
             ) : (

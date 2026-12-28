@@ -15,6 +15,8 @@ import { AuthPanel } from "../auth-panel";
 
 export type LpRoom = { id: string; price: number; priceHalf: number; priceDay: number; hours: Record<number, { open: number; close: number }> };
 export type LpCfg = { cancelHours: number; requestHours: number; taxMode: "none" | "included" | "added"; memberDiscount: number };
+/** A choice carried in the address (?p=&d=&s=), so signing in with Google or an email link returns to the chosen slot. initialSlots are for `pkg`, or p3. */
+export type LpPick = { pkg: string | null; date: string | null; start: number | null };
 export type LpViewer = { id: string; name: string; email: string; phone: string; isMember: boolean } | null;
 
 const DAYS = 14;
@@ -25,7 +27,7 @@ const CHECK = "M20 6 9 17l-5-5";
  * It uses the same database functions as the booking page (availability, hold, request) and records the request as coming from
  * this page together with the campaign tags, so it shows up in the same calendar and in the back office like any other booking.
  */
-export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlots, nextPath }: { lang: Lang; t: Dict; c: RoomCopy; room: LpRoom; packages: Pkg[]; cfg: LpCfg; viewer: LpViewer; initialSlots: Slot[]; nextPath: string }) {
+export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlots, initial, nextPath }: { lang: Lang; t: Dict; c: RoomCopy; room: LpRoom; packages: Pkg[]; cfg: LpCfg; viewer: LpViewer; initialSlots: Slot[]; initial: LpPick; nextPath: string }) {
   const he = lang === "he";
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -34,11 +36,11 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
   const today = todayKey();
   const member = !!viewer?.isMember;
 
-  const [slotsBy, setSlotsBy] = useState<Record<string, Slot[]>>({ p3: initialSlots });
-  const [pkg, setPkg] = useState<string | null>(() => packages.find((p) => p.id === "p3")?.id ?? null);
-  const [pickedDate, setPickedDate] = useState<string | null>(null);
-  const [start, setStart] = useState<number | null>(null);
-  const [step, setStep] = useState<"pick" | "details" | "done">("pick");
+  const [slotsBy, setSlotsBy] = useState<Record<string, Slot[]>>({ [initial.pkg ?? "p3"]: initialSlots });
+  const [pkg, setPkg] = useState<string | null>(() => initial.pkg ?? packages.find((p) => p.id === "p3")?.id ?? null);
+  const [pickedDate, setPickedDate] = useState<string | null>(initial.date);
+  const [start, setStart] = useState<number | null>(initial.start);
+  const [step, setStep] = useState<"pick" | "details" | "done">(() => (initialSlots.some((s) => s.day === initial.date && s.start === initial.start && s.state === "free") ? "details" : "pick"));
   const [hint, setHint] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -267,7 +269,7 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
               <p className="lp-note" style={{ fontSize: 15 }}>
                 {c.signInFirst}
               </p>
-              <AuthPanel lang={lang} t={t} idp="lp" next={nextPath} onSuccess={afterAuth} start="up" afterEmail={tr(lang, "הקישור יחזיר אתכם לאותו מועד שבחרתם.", "The link brings you back to the slot you chose.")} />
+              <AuthPanel lang={lang} t={t} idp="lp" next={chosen ? `${nextPath}?p=${pkg}&d=${chosen.day}&s=${chosen.start}#book` : nextPath} onSuccess={afterAuth} start="up" afterEmail={tr(lang, "הקישור יחזיר אתכם לאותו מועד שבחרתם.", "The link brings you back to the slot you chose.")} />
             </>
           )}
           {needPhone && (

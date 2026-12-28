@@ -20,7 +20,7 @@ npm run build && npm start      # production
 | `src/app/(site)/[lang]/` | every public page; the layout holds header, footer and the accessibility widget |
 | `src/app/admin/` | the back office (its own root layout); the layout shows a sign-in screen unless the user is an admin |
 | `src/components/admin/` | back-office client components; they call the database functions and refresh the page |
-| `src/app/auth/callback/` | landing for email links (sign-up confirmation, password reset) |
+| `src/app/auth/callback/` | landing for Google sign-in and email links (sign-up confirmation, password reset) |
 | `src/lib/data.ts` | server reads: site catalogue (`getSite`) and the signed-in user (`getViewer`) |
 | `src/lib/slots.ts` | availability and quotes, computed by the database (`get_day_slots`, `quote_booking`) |
 | `src/components/booking-widget.tsx` | date → time → summary → sign-in → hold → request, all through RPCs |
@@ -38,7 +38,7 @@ customers, room editor (details, hours, prices and rules, photos), offices and t
 
 ## Not built yet
 
-Tenant area, invoices and saved cards in the account, landing pages and their marketing stats, realtime updates, payment and email providers, Google sign-in.
+Tenant area, invoices and saved cards in the account, landing pages and their marketing stats, realtime updates, payment and email providers.
 The booking flow ends in a request that staff confirm by hand (`confirm_unpaid` / `record_payment`).
 
 ## Deploy on AWS Amplify
