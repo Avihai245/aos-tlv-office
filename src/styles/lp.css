@@ -141,50 +141,8 @@ textarea.lp-in { height: auto; padding: 12px 14px; resize: vertical }
 
 /* Meeting-room booking card */
 .lp-book { background: #fff; color: var(--ink); border-radius: clamp(18px, 2vw, 24px); padding: clamp(14px, 2.4vw, 30px); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7); display: flex; flex-direction: column; gap: 18px; animation: lpRise 0.9s 0.3s both; scroll-margin-top: 16px }
-.lp-book-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap }
-.lp-book-top h2 { font-size: 22px; line-height: 1.2 }
-.lp-book-top p { margin: 4px 0 0; font-size: 14px; color: var(--g2) }
-.lp-price { text-align: end }
-.lp-price b { display: block; font-size: 28px; line-height: 1.1 }
-.lp-price span { font-size: 13px; color: var(--g2) }
-.lp-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
-.lp-steps li { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #6b6f75 }
-.lp-steps li.on { color: var(--ink) }
-.lp-steps i { display: block; height: 3px; border-radius: 3px; background: #e4e5e7 }
-.lp-steps li.on i { background: var(--gold) }
-.lp-blk { display: flex; flex-direction: column; gap: 10px }
-.lp-blk-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
-.lp-blk-h b, .lp-blk > b { font-size: 16px }
-.lp-blk-h span { font-size: 13px; color: var(--g2) }
-.lp-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, 0.8vw, 6px) }
-.lp-day { min-height: 58px; min-width: 0; padding: 6px 1px; border-radius: 12px; border: 1px solid #d9dbde; background: #fff; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-family: inherit }
-.lp-day:disabled { background: #f4f4f3; border-color: #f4f4f3; color: #6b6f75; cursor: not-allowed }
-.lp-day[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff }
-.lp-day .wd { font-size: 11px; font-weight: 500; white-space: nowrap }
-.lp-day b { font-size: 18px; line-height: 1.1 }
-.lp-day .s { font-size: 10px; font-weight: 600; white-space: nowrap; color: var(--ok) }
-.lp-day:disabled .s { color: #6b6f75 }
-.lp-day[aria-pressed="true"] .s { color: var(--gold) }
-.lp-pks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
-.lp-pk { min-height: 72px; min-width: 0; padding: 10px 6px; border-radius: 12px; border: 1px solid #d9dbde; background: #fff; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: inherit }
-.lp-pk[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff }
-.lp-pk b { font-size: 15px }
-.lp-pk span { font-size: 12px; opacity: 0.8; unicode-bidi: isolate }
-.lp-pk .hrs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px }
-.lp-pk b:last-child { font-size: 17px }
-.lp-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px }
-.lp-slot { min-height: 58px; padding: 8px 12px; border-radius: 12px; border: 1px solid #d9dbde; background: #fff; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; font-family: inherit }
-.lp-slot b { font-size: 16px; direction: ltr }
-.lp-slot span { font-size: 13px; color: var(--g1) }
-.lp-slot:disabled { background: #f4f4f3; border-color: #f4f4f3; color: #6b6f75; cursor: not-allowed }
-.lp-slot:disabled span { color: #6b6f75 }
-.lp-slot[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff }
-.lp-slot[aria-pressed="true"] span { color: var(--gold) }
 .lp-empty { margin: 0; padding: 14px; border: 1px dashed #c9cbcf; border-radius: 12px; font-size: 14px; color: var(--g1); text-align: center }
 .lp-empty.soft { border: 0; background: #f5f5f4; text-align: start; color: var(--g2) }
-.lp-sum { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px }
-.lp-sum-row { display: flex; justify-content: space-between; gap: 10px; font-size: 15px }
-.lp-sum-row span { color: var(--g1) }
 .lp-recap { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #f5f5f4; border-radius: 14px; padding: 12px 14px }
 .lp-recap span { font-size: 15px }
 .lp-recap b { display: block }
@@ -193,90 +151,13 @@ textarea.lp-in { height: auto; padding: 12px 14px; resize: vertical }
 .lp-dl-done dt { color: var(--g2) }
 .lp-dl-done dd { margin: 0; font-weight: 600 }
 
-/* Meeting-room page: how it works beside the calendar, the photo strip, the price cards */
-.lp-btn.line { background: rgba(11, 11, 12, 0.45); border: 1px solid rgba(255, 255, 255, 0.55); color: #fff !important }
-.lp-btn.line:hover { background: rgba(11, 11, 12, 0.7); border-color: #fff }
-.lp-booking { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: clamp(24px, 4vw, 72px); align-items: start }
-.lp-booking .lp-book { box-shadow: 0 30px 70px -40px rgba(17, 18, 20, 0.45) }
-.lp-how { list-style: none; counter-reset: how; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; max-width: 520px }
-.lp-how li { counter-increment: how; display: flex; gap: 14px; font-size: 17px; line-height: 1.55; color: var(--g1) }
-.lp-how li::before { content: counter(how); flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--gold); font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center }
-.lp-gal { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-inline: clamp(16px, 5vw, 96px); scroll-padding-inline: clamp(16px, 5vw, 96px) }
-.lp-gal::-webkit-scrollbar { display: none }
-.lp-gal figure { position: relative; flex: 0 0 min(84%, 420px); height: 340px; margin: 0; border-radius: 20px; overflow: hidden; scroll-snap-align: start; display: flex; align-items: flex-end }
-.lp-gal img { object-fit: cover }
-.lp-gal .ph { position: absolute; inset: 0 }
-.lp-gal figcaption { position: relative; width: 100%; padding: 56px 18px 16px; font-family: var(--font-display); font-weight: 500; font-size: 22px; background: linear-gradient(180deg, transparent, rgba(11, 11, 12, 0.85)) }
-.lp-gal .lp-ticks { display: none }
-@media (min-width: 900px) {
-  .lp-gal { display: grid; grid-template-columns: 2fr 1fr 1fr; grid-auto-rows: clamp(220px, 21vw, 320px); overflow: visible }
-  .lp-gal figure { height: auto }
-  .lp-gal figure:nth-child(n + 3) { grid-row: 1 / span 2 }
-  .lp-gal figure:nth-child(3) { grid-column: 2 }
-  .lp-gal figure:nth-child(4) { grid-column: 3 }
-}
-.lp-room .lp-head { padding-bottom: 28px }
-
-/* The pinned photo stage (html.lp-live is set by LpMotion only when motion is allowed) */
-html.lp-live .lp-room { padding-bottom: 0 }
-html.lp-live [data-story] { height: calc(100vh + var(--n) * 62vh); height: calc(100svh + var(--n) * 62svh) }
-html.lp-live .lp-gal { position: sticky; top: 0; display: block; height: 100vh; height: 100svh; margin: 0; padding: 0; overflow: hidden; background: #0b0b0c }
-html.lp-live .lp-gal figure { position: absolute; inset: 0; height: auto; border-radius: 0; opacity: 0; will-change: opacity }
-html.lp-live .lp-gal figure:first-child { opacity: 1 }
-html.lp-live .lp-gal .ph { will-change: transform }
-html.lp-live .lp-gal figure::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 11, 12, 0.35), transparent 30%, transparent 45%, rgba(11, 11, 12, 0.9)) }
-html.lp-live .lp-gal figcaption { position: absolute; z-index: 1; bottom: clamp(112px, 17svh, 170px); inset-inline: 0; width: auto; padding: 0 clamp(16px, 5vw, 96px); background: none; color: #fff; text-wrap: balance; font-size: clamp(28px, 8.4vw, 34px); line-height: 1.15; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6) }
-html.lp-live .lp-gal .lp-ticks { position: absolute; z-index: 2; bottom: clamp(92px, 14svh, 140px); inset-inline: clamp(16px, 5vw, 96px); display: flex; gap: 8px; max-width: 420px }
-.lp-ticks span { flex: 1; height: 2px; background: rgba(255, 255, 255, 0.28); overflow: hidden }
-.lp-ticks i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left }
-[dir="rtl"] .lp-ticks i { transform-origin: right }
-html.lp-live[dir="ltr"] .lp-gal figcaption { font-size: clamp(24px, 7.6vw, 34px) }
-@media (max-width: 899px) { html.lp-live .lp-gal .lp-ticks { margin-inline-end: 56px } }
-@media (min-width: 900px) {
-  html.lp-live[dir] .lp-gal figcaption { font-size: clamp(48px, 5.2vw, 84px) }
-}
-
-/* Sections rise into place */
-html.lp-live [data-rv] { opacity: 0; transform: translateY(26px); transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) }
-html.lp-live [data-rv].in { opacity: 1; transform: none }
-
-/* Hero: the headline arrives word by word, the background breathes, the main button catches the light */
-.lp-hero.lux h1 .w { display: inline-block; animation: lpWord 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both }
-.lp-hero.lux .lp-hero-bg { animation: lpBreathe 24s ease-in-out infinite alternate }
-.lp-hero.lux .lp-btn:not(.line), .lp-plans .lp-btn { position: relative; overflow: hidden }
-.lp-hero.lux .lp-btn:not(.line)::after { content: ""; position: absolute; inset-block: 0; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent); transform: translateX(-120%); animation: lpSheen 5.5s 1.6s ease-in-out infinite }
-@keyframes lpWord { from { opacity: 0; transform: translateY(0.5em) } to { opacity: 1; transform: none } }
-@keyframes lpBreathe { from { transform: scale(1) } to { transform: scale(1.07) } }
-@keyframes lpSheen { 0% { transform: translateX(-120%) } 28%, 100% { transform: translateX(340%) } }
-
-.lp-plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px }
-.lp-plans li { border: 1px solid rgba(195, 164, 106, 0.32); border-radius: 22px; padding: 24px; background: radial-gradient(120% 120% at 100% 0%, rgba(195, 164, 106, 0.13), transparent 60%), #131314; display: flex; flex-direction: column; gap: 14px; align-items: flex-start }
-.lp-plans h3 { margin: 0; font-size: 20px }
-.lp-plans p { margin: 0 }
-.lp-plans .amt b { font-family: var(--font-display); font-weight: 500; font-size: 46px; line-height: 1.1 }
-.lp-plans .amt span { font-size: 14px; color: #c9cbcf }
-.lp-plans .times { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; color: #d7d8da }
-.lp-plans .times span { direction: ltr; unicode-bidi: isolate }
-.lp-plans .lp-btn { margin-top: auto; height: 50px }
-p.lp-strip { margin: 0 }
-
-/* Included, FAQ, location */
-.lp-incs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px }
-.lp-incs li { background: #fff; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 12px }
-.lp-ic { width: 48px; height: 48px; border-radius: 14px; background: var(--ink); color: var(--gold); display: flex; align-items: center; justify-content: center }
-.lp-incs b { font-size: 19px }
-.lp-incs span.t { font-size: 15px; color: var(--g1); line-height: 1.55 }
+/* FAQ */
 .lp-faq details { border-bottom: 1px solid var(--line) }
 .lp-faq-list { border-top: 1px solid var(--line) }
 .lp-faq summary { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 17px; font-weight: 600; padding: 8px 0 }
 .lp-faq summary span { font-size: 22px; font-weight: 400; color: var(--gold-text) }
 .lp-faq details[open] summary span { transform: rotate(45deg) }
 .lp-faq p { margin: 0 0 18px; font-size: 16px; color: var(--g1); line-height: 1.65 }
-.lp-loc h2 { font-size: clamp(28px, 3.2vw, 44px) }
-.lp-loc .addr { margin: 0; font-size: 19px; font-weight: 600; color: var(--ink) }
-.lp-loc .hrs { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 16px; color: var(--g1) }
-.lp-cta-big { margin-top: 8px; align-self: flex-start; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 26px; border-radius: 14px; background: var(--gold); color: var(--ink) !important; font-size: 17px; font-weight: 700 }
-.lp-cta-big:hover { background: var(--gold-l) }
 
 /* Footer and the bar that follows the visitor down the page */
 .lp-ftr { background: #0b0b0c; border-top: 1px solid #1f2023; padding: 28px 0 }
@@ -296,46 +177,6 @@ body.lp:has(.lp-bar) .a11y-panel { bottom: 146px }
 @keyframes lpZoom { from { transform: scale(1.08) } to { transform: scale(1) } }
 @keyframes lpRise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .lp *, .lp *::before, .lp *::after { animation: none !important; scroll-behavior: auto !important } }
-@media (max-width: 480px) {
-  .lp-book { margin-inline: calc(-1 * clamp(16px, 5vw, 96px) + 8px); padding: 18px 14px }
-  .lp-hdr.solo .lp-pill { display: none }
-  .lp-hero.lux { min-height: 100svh; padding-bottom: 104px }
-  .lp-hero.lux h1 { font-size: clamp(38px, 11vw, 46px); line-height: 1.08 }
-  .lp-hero.lux .lp-cta-row, .lp-hero.lux .lp-links { align-items: stretch; width: 100% }
-  .lp-hero.lux .lp-links { flex-direction: column }
-  .lp-hero.lux .lp-btn { justify-content: center }
-  .lp-hero.lux .lp-facts { display: grid; grid-template-columns: auto auto auto; justify-content: space-between }
-  .lp-hero.lux .lp-facts div { margin-inline-end: 0; margin-bottom: 0 }
-  .lp-hero.lux .lp-facts div:last-child { padding-inline-end: 0 }
-  .lp-booking { gap: 20px }
-  .lp-booking > .lp-col { display: contents }
-  .lp-booking .lp-how { order: 2; margin-top: 6px }
-  .lp-booking > .lp-col h2 { font-size: 34px }
-  .lp-book-top p, .lp-note { font-size: 14px }
-  .lp-steps li, .lp-price span { font-size: 14px }
-  .lp-days { gap: 5px }
-  .lp-pk { min-height: 96px }
-  .lp-pk .hrs { flex-direction: column; align-items: center; font-size: 13px }
-  .lp-slots { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .lp-slot { min-height: 62px }
-  .lp-slot span { font-size: 14px }
-  .lp-incs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
-  .lp-incs li { padding: 16px 14px; gap: 8px; border-radius: 18px }
-  .lp-ic { width: 42px; height: 42px; border-radius: 12px }
-  .lp-incs b { font-size: 17px; line-height: 1.25 }
-  .lp-plans li { padding: 20px 18px }
-  .lp-plans .lp-btn, .lp-loc .lp-cta-big { width: 100%; box-sizing: border-box; justify-content: center }
-  .lp-loc .lp-links { display: grid; grid-template-columns: 1fr 1fr; width: 100% }
-  .lp-loc .lp-link { justify-content: center; box-sizing: border-box }
-  .lp-price { text-align: start }
-  .lp-day { min-height: 66px }
-  .lp-day .wd { font-size: 13px }
-  .lp-day b { font-size: 20px }
-  .lp-day .s { font-size: 12px; letter-spacing: -0.02em }
-  [dir="ltr"] .lp-day .s { font-size: 11px; letter-spacing: -0.04em }
-  .lp-pk b { font-size: 15px }
-}
-
 /* The sign-in panel reused from the site (its rules live in booking.css, which these pages do not load) */
 .lp .auth-box { display: flex; flex-direction: column; gap: 16px; max-width: none }
 .lp .auth-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px }
