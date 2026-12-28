@@ -5,6 +5,7 @@ import { errText, type Dict, type Lang } from "@/i18n";
 import { x } from "@/i18n/extra";
 import { authMethods, sendLoginCode, type AuthMethods } from "@/lib/auth-methods";
 import { emailOk, phoneOk } from "@/lib/format";
+import { startGoogle } from "@/lib/google-signin";
 import { createClient } from "@/lib/supabase/client";
 
 /** "code" asks for an email address, "verify" for the code sent to it, "details" for the name and phone of someone new. */
@@ -112,11 +113,7 @@ export function AuthPanel({
     }
   }
 
-  const google = () =>
-    run(async () => {
-      const { error } = await createClient().auth.signInWithOAuth({ provider: "google", options: { redirectTo: callback() } });
-      if (error) setErr(text(authCode(error)));
-    });
+  const google = () => run(() => startGoogle(next));
 
   const sendCode = () =>
     run(async () => {

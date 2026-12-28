@@ -48,7 +48,7 @@ Further admins and tenant accounts are added from the back office (`/admin/team`
 
 ## Ways to sign in
 The sign-in panel asks what is on and shows only that, so nothing needs a deploy to appear or disappear (`src/lib/auth-methods.ts`).
-- **Google**: on as soon as the provider is enabled in Auth → Providers → Google with a Client ID and secret. Authorized redirect URI in Google: `https://<project ref>.supabase.co/auth/v1/callback`. The site's address must be in Auth → URL Configuration → Redirect URLs. Hidden inside other apps' browsers (Instagram, Facebook), where Google refuses sign-in.
+- **Google**: on as soon as the provider is enabled in Auth → Providers → Google with a Client ID and secret. Google returns to `/auth/google` on the site itself, not to Supabase, so its screen names aostlv.com (and AOS, once the branding is verified in Google Cloud) instead of the Supabase address (`src/lib/google-signin.ts`). The Client ID there must be in the provider's Client IDs, and Google needs `https://aostlv.com/auth/google` and `https://www.aostlv.com/auth/google` as authorized redirect URIs. Google Cloud project: "AOS Tel Aviv", in the sabatiers.com organisation. Hidden inside other apps' browsers (Instagram, Facebook), where Google refuses sign-in.
 - **Code by email**: Edge Function `functions/login-code` (deploy with JWT verification off) gets a one-time code from Supabase Auth and sends it through Amazon SES. It needs the SES key in Vault (see `functions/ses-setup`), aostlv.com verified and SES out of its sandbox, or codes reach only confirmed addresses. Then: `update private.switches set is_on = true where name = 'login_code'`. Limits: one a minute and 6 an hour per address, 20 an hour per visitor, 300 a day.
 - **Password**: always there.
 
