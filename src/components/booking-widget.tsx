@@ -7,10 +7,12 @@ import { errText, tr, type Dict, type Lang } from "@/i18n";
 import { x } from "@/i18n/extra";
 import { addDays, dowOf, fmtLong, fmtMonth, fmtShort, hm, keyOf, money, pad, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import { fetchQuote, fetchSlots } from "@/lib/slots";
+import { liveSlots } from "@/lib/slots-client";
 import { getUtm, track } from "@/lib/track";
 import { bookingPath } from "@/lib/urls";
 import { createClient } from "@/lib/supabase/client";
 import type { Pkg, Quote, Slot } from "@/lib/types";
+import { refreshViewer, useViewer } from "@/lib/viewer-client";
 import { AuthPanel } from "./auth-panel";
 
 export type WidgetRoom = {
@@ -30,7 +32,6 @@ export type WidgetCfg = {
   taxPct: number;
   memberDiscount: number;
 };
-export type WidgetViewer = { id: string; name: string; email: string; phone: string; isMember: boolean } | null;
 
 type Phase = null | "auth" | "phone" | "pay" | "dead";
 const NONE: Slot[] = [];
@@ -53,7 +54,7 @@ export function BookingWidget({
   room,
   packages,
   cfg,
-  viewer,
+  today: renderedDay,
   initial,
   initialSlots,
   roomHref,
@@ -63,7 +64,8 @@ export function BookingWidget({
   room: WidgetRoom;
   packages: Pkg[];
   cfg: WidgetCfg;
-  viewer: WidgetViewer;
+  /** the day the page was rendered on */
+  today: string;
   initial: { date: string | null; start: number | null; pkg: string | null };
   initialSlots: Record<string, Slot[]>;
   roomHref: string;
@@ -73,7 +75,8 @@ export function BookingWidget({
   const supabase = useMemo(() => createClient(), []);
   const arrow = he ? "←" : "→";
   const prevArrow = he ? "→" : "←";
-  const today = todayKey();
+  const { viewer, ready } = useViewer();
+  const [today, setToday] = useState(renderedDay);
   const maxK = addDays(today, cfg.windowDays);
 
   const [slotsBy, setSlotsBy] = useState<Record<string, Slot[]>>(initialSlots);
@@ -88,7 +91,8 @@ export function BookingWidget({
   const [hold, setHold] = useState<{ id: string; expires: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [coErr, setCoErr] = useState("");
-  const [phone, setPhone] = useState(viewer?.phone ?? "");
+  const [typedPhone, setPhone] = useState<string | null>(null);
+  const phone = typedPhone ?? viewer?.phone ?? "";
   const [phoneErr, setPhoneErr] = useState("");
   const [quoteState, setQuoteState] = useState<{ key: string; q: Quote | null }>({ key: "", q: null });
   const [now, setNow] = useState(0);
@@ -108,6 +112,22 @@ export function BookingWidget({
   const reach = has ? 3 : selDate ? 2 : 1;
   // A link may arrive with a stale or invalid selection; show the time step until the choice is valid.
   const shownStep = step === 3 && pkg && slotsBy[pkg] && !has ? 2 : step;
+
+  // The page may have waited in the CDN, and a member sees more than it holds: read the day and the availability again.
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    const day = todayKey();
+    setToday(day);
+    for (const p of new Set(["p3", initial.pkg ?? "p3"])) {
+      void liveSlots(room.id, day, 62, p).then((list) => {
+        if (live && list) setSlotsBy((s) => ({ ...s, [p]: list }));
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [ready, viewer?.id, room.id, initial.pkg]);
 
   // Availability for a package is fetched the first time it is chosen (the server supplies the one from the URL).
   async function load(p: string) {
@@ -182,12 +202,13 @@ export function BookingWidget({
     setPhase("pay");
   }
 
-  function startCheckout() {
+  async function startCheckout() {
     track("begin_checkout", { page: "room", value: chosen?.total ?? 0, currency: "ILS" });
     setStep(4);
     setBkErr("");
-    if (!viewer) setPhase("auth");
-    else if (!phone) setPhase("phone");
+    const who = ready ? viewer : await refreshViewer();
+    if (!who) setPhase("auth");
+    else if (!(typedPhone ?? who.phone)) setPhase("phone");
     else void createHold();
   }
 
@@ -198,6 +219,7 @@ export function BookingWidget({
     setLocalUid(u.user.id);
     const { data: p } = await supabase.from("profiles").select("phone").eq("id", u.user.id).maybeSingle();
     setPhone(p?.phone ?? "");
+    void refreshViewer();
     router.refresh();
     if (!p?.phone) setPhase("phone");
     else await createHold();
@@ -584,7 +606,7 @@ export function BookingWidget({
                     <Link href={`/${lang}/terms`} className="link-u" style={{ fontSize: 15, fontWeight: 500 }}>
                       {t.fullTerms}
                     </Link>
-                    <button type="button" className="btn btn-gold" onClick={startCheckout} disabled={busy}>
+                    <button type="button" className="btn btn-gold" onClick={() => void startCheckout()} disabled={busy}>
                       {t.toReserve}
                       <span aria-hidden="true">{arrow}</span>
                     </button>

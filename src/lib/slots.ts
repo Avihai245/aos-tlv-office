@@ -1,7 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Quote, Slot, SlotState } from "./types";
 
-type Row = { day: string; start_hour: number; end_hour: number; pkg: string; state: string; price: number; total: number };
+export type SlotRow = { day: string; start_hour: number; end_hour: number; pkg: string; state: string; price: number; total: number };
+
+/** Rows of the database function get_day_slots, as slots. */
+export const toSlots = (rows: SlotRow[]): Slot[] =>
+  rows.map((r) => ({
+    day: r.day,
+    start: Number(r.start_hour),
+    end: Number(r.end_hour),
+    pkg: r.pkg,
+    state: r.state as SlotState,
+    price: Number(r.price),
+    total: Number(r.total),
+  }));
 
 /** Availability for one room and one package over `days` days, as computed by the database. */
 export async function fetchSlots(
@@ -13,15 +25,7 @@ export async function fetchSlots(
 ): Promise<Slot[]> {
   const { data, error } = await supabase.rpc("get_day_slots", { p_room: roomId, p_from: from, p_days: days, p_pkg: pkg });
   if (error || !Array.isArray(data)) return [];
-  return (data as Row[]).map((r) => ({
-    day: r.day,
-    start: Number(r.start_hour),
-    end: Number(r.end_hour),
-    pkg: r.pkg,
-    state: r.state as SlotState,
-    price: Number(r.price),
-    total: Number(r.total),
-  }));
+  return toSlots(data as SlotRow[]);
 }
 
 /** The database allows at most 62 days per call; windows are fetched in chunks. */

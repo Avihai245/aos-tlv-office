@@ -1,28 +1,29 @@
+"use client";
+
 import Link from "next/link";
-import type { Dict, Lang } from "@/i18n";
-import { tr } from "@/i18n";
+import { tr, type Dict, type Lang } from "@/i18n";
 import { fmtDate, money } from "@/lib/format";
-import type { Room, Settings, Viewer } from "@/lib/types";
+import type { Settings } from "@/lib/types";
+import { useViewer } from "@/lib/viewer-client";
 
 const CHECK = "M20 6 9 17l-5-5";
 
 export function MembershipBanner({
   lang,
   t,
-  room,
+  roomPrice,
   settings,
-  viewer,
   solid,
 }: {
   lang: Lang;
   t: Dict;
-  room: Room | undefined;
-  settings: Settings;
-  viewer: Viewer | null;
+  roomPrice: number;
+  settings: Pick<Settings, "memberPrice" | "memberDiscount">;
   solid?: boolean;
 }) {
   const arrow = lang === "he" ? "←" : "→";
-  const rp = room?.price ?? 0;
+  const { viewer } = useViewer();
+  const rp = roomPrice;
   const save = Math.round(rp * settings.memberDiscount * 100) / 100;
   const pct = Math.round(settings.memberDiscount * 100);
   const benefits = tr(

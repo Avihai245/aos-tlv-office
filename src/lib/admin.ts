@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getSiteLive } from "@/lib/data";
-import { addDays, dowOf, fmtShort, localParts, money, nowIL, range } from "@/lib/format";
+import { addDays, dowOf, fmtShort, localParts, money, nowIL, nowMs, range } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export type BookingRow = {
@@ -69,7 +69,4 @@ export async function weekOccupancy(rows: Pick<BookingRow, "starts_at" | "ends_a
   return total ? Math.round((used / total) * 100) : null;
 }
 
-/** Wall clock for server pages (kept out of render bodies so the purity lint stays meaningful). */
-export const nowMs = () => Date.now();
-
-export { money };
+export { money, nowMs };
