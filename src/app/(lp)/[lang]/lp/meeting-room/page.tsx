@@ -7,6 +7,7 @@ import { LpBooking } from "@/components/lp/lp-booking";
 import { LpFooter, LpHeader, otherLangHref } from "@/components/lp/lp-chrome";
 import { LpStickyBar } from "@/components/lp/lp-sticky-bar";
 import { LpTracker } from "@/components/lp/lp-tracker";
+import { SavedLang } from "@/components/saved-lang";
 import { getT, isLang } from "@/i18n";
 import { contactLinks, mapQuery, siteText } from "@/lib/contact";
 import { getSite } from "@/lib/data";
@@ -122,6 +123,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
 
   return (
     <>
+      <SavedLang lang={lang} />
       <LpTracker lp="room" />
       <LpHeader lang={lang} c={c} ctaHref="#book" langHref={otherLangHref(lang, "meeting-room", sp)} siteLinks={false} />
       <main id="main" className="mr">

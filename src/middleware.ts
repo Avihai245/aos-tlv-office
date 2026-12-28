@@ -14,6 +14,12 @@ function pickLocale(request: NextRequest) {
   return DEFAULT_LOCALE;
 }
 
+/** Lets the CDN answer a redirect for everyone. It must not depend on cookies; <SavedLang> honours the visitor's saved language. */
+function shared(response: NextResponse) {
+  response.headers.set("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=604800");
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   // /auth is the email-link callback and /admin is the Hebrew-only back office: neither takes a language prefix.
@@ -22,10 +28,11 @@ export async function middleware(request: NextRequest) {
 
   // The short campaign address: /lp (or /he/lp, /en/lp) opens the meeting-room landing page and keeps the campaign tags.
   const lp = pathname.match(/^(?:\/(he|en))?\/lp\/?$/);
-  if (lp) return absoluteRedirect(request.url, `/${lp[1] ?? pickLocale(request)}/lp/meeting-room${request.nextUrl.search}`);
+  if (lp) return shared(absoluteRedirect(request.url, `/${lp[1] ?? DEFAULT_LOCALE}/lp/meeting-room${request.nextUrl.search}`));
+  if (pathname === "/") return shared(absoluteRedirect(request.url, `/${DEFAULT_LOCALE}${request.nextUrl.search}`));
 
   if (!hasLocale && !isAuthRoute) {
-    return absoluteRedirect(request.url, `/${pickLocale(request)}${pathname === "/" ? "" : pathname}${request.nextUrl.search}`);
+    return absoluteRedirect(request.url, `/${pickLocale(request)}${pathname}${request.nextUrl.search}`);
   }
 
   // Let Server Components know the requested path (used by the not-found page).
