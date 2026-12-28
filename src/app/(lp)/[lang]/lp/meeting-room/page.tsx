@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { preload } from "react-dom";
+import { HeroVideo } from "@/components/hero-client";
 import { LpBooking } from "@/components/lp/lp-booking";
 import { LpFooter, LpHeader, otherLangHref } from "@/components/lp/lp-chrome";
 import { LpStickyBar } from "@/components/lp/lp-sticky-bar";
 import { LpTracker } from "@/components/lp/lp-tracker";
 import { getT, isLang } from "@/i18n";
-import { mapQuery, siteText } from "@/lib/contact";
+import { contactLinks, mapQuery, siteText } from "@/lib/contact";
 import { getSite, getViewer } from "@/lib/data";
-import { money, todayKey } from "@/lib/format";
+import { imgSrc, money, pad, todayKey } from "@/lib/format";
 import { ROOM_ICONS, roomCopy } from "@/lib/lp-copy";
 import { pageMeta } from "@/lib/seo";
 import { availability } from "@/lib/slots-server";
 import { createClient } from "@/lib/supabase/server";
+
+const HERO_VIDEO = process.env.NEXT_PUBLIC_HERO_VIDEO || "/uploads/hero.mp4";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/lp/meeting-room">): Promise<Metadata> {
   const { lang } = await params;
@@ -47,8 +49,6 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   const q = mapQuery(settings.content.addressHe || s.address);
   const discount = Math.round(settings.memberDiscount * 100);
   const photo = "/uploads/aos-meeting-zoom.webp";
-  const roomAlt = room?.images[0] ? (he ? room.images[0].he : room.images[0].en) : c.bookT;
-
   preload(photo, { as: "image", fetchPriority: "high" });
 
   let initialSlots: Awaited<ReturnType<typeof availability>> = [];
@@ -63,11 +63,26 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
     { v: String(room?.capacity ?? 10), k: c.seatsK },
     { v: c.tvV, k: c.tvK },
   ];
-  const priceLine = room
-    ? he
-      ? `ל־3 שעות · חצי יום ${money(room.priceHalf)} · יום מלא ${money(room.priceDay)}`
-      : `3 hours · half day ${money(room.priceHalf)} · full day ${money(room.priceDay)}`
-    : "";
+  const gallery = (room?.images ?? []).slice(0, 4).map((g) => ({ src: imgSrc(g.src), alt: (he ? g.he : g.en) || c.bookT }));
+  const vatNote = settings.taxMode === "added" ? c.plusVat : settings.taxMode === "included" ? c.inclVat : c.finalP;
+  const plans = room
+    ? packages.map((p) => ({
+        id: p.id,
+        name: he ? p.nameHe : p.nameEn,
+        price: money(p.id === "half" ? room.priceHalf : p.id === "day" ? room.priceDay : room.price),
+        times: p.starts.map((x) => `${pad(x)}:00–${pad(x + p.hours)}:00`),
+      }))
+    : [];
+  // The room's own opening hours (the site-wide hours in the settings are those of the offices).
+  const span = (d: number) => (room?.hours[d] ? `${pad(room.hours[d].open)}:00–${pad(room.hours[d].close)}:00` : "");
+  const hours = [
+    { d: he ? "א׳–ה׳" : "Sun–Thu", v: span(0) },
+    { d: he ? "שישי" : "Fri", v: span(5) },
+  ].filter((x) => x.v);
+  const contacts = contactLinks(settings.content).filter((l) => !l.href.startsWith("mailto:"));
+  const waLink = contacts.find((l) => l.href.startsWith("https://wa.me/"));
+  const waHref = waLink ? `${waLink.href}?text=${encodeURIComponent(c.waText)}` : null;
+  const phone = contacts.find((l) => l.href.startsWith("tel:"));
   const inc: { ic: string; h: string; p: string }[] = [
     { ic: ROOM_ICONS.tv, h: he ? "מסך 75 אינץ׳" : "75-inch screen", p: he ? "שיחות וידאו ומצגות על מסך שכולם רואים." : "Video calls and presentations on a screen everyone can see." },
     { ic: ROOM_ICONS.users, h: he ? `עד ${room?.capacity ?? 10} משתתפים` : `Up to ${room?.capacity ?? 10} people`, p: he ? "שולחן ועידה גדול וכיסאות מנהלים נוחים." : "A large conference table and comfortable executive chairs." },
@@ -76,7 +91,6 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
     { ic: ROOM_ICONS.fridge, h: he ? "מקרר שתייה" : "Drinks fridge", p: he ? "שתייה קרה מחכה לכם ולאורחים." : "Cold drinks ready for you and your guests." },
     { ic: ROOM_ICONS.coffee, h: he ? "קפה ועוגיות" : "Coffee and cookies", p: he ? "קפה טוב וכיבוד קל, בלי לצאת מהחדר." : "Good coffee and light snacks without leaving the room." },
   ];
-  const memB = he ? [`${discount}% הנחה על כל שריון`, "הזמנה גם לאותו היום, לפי מקום פנוי", "ביטול בכל עת"] : [`${discount}% off every booking`, "Same-day booking when the room is free", "Cancel any time"];
   const faq = room
     ? [
         {
@@ -105,22 +119,34 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   return (
     <>
       <LpTracker lp="room" />
-      <LpHeader lang={lang} c={c} ctaHref="#book" langHref={otherLangHref(lang, "meeting-room", sp)} />
+      <LpHeader lang={lang} c={c} ctaHref="#book" langHref={otherLangHref(lang, "meeting-room", sp)} siteLinks={false} />
       <main id="main">
-        <section aria-labelledby="lp-h1" className="lp-hero room">
+        <section id="lp-hero" aria-labelledby="lp-h1" className="lp-hero tall">
           <div aria-hidden="true" className="lp-hero-bg">
             <Image className="lp-photo" src={photo} alt="" fill priority sizes="100vw" style={{ objectPosition: "center 35%" }} />
+            <HeroVideo src={HERO_VIDEO === "vimeo" ? undefined : HERO_VIDEO} />
           </div>
           <div aria-hidden="true" className="lp-shade" />
-          <div className="lp-hero-grid">
-            <div className="lp-hero-copy">
-              <p className="lp-kicker">
-                <i aria-hidden="true" />
-                {c.kicker}
-              </p>
-              <h1 id="lp-h1">{c.h1}</h1>
-              <p className="lp-sub">{sub}</p>
-              <dl className="lp-facts" style={{ marginTop: 6 }}>
+          <div className="lp-hero-in">
+            <p className="lp-kicker">
+              <i aria-hidden="true" />
+              {c.kicker}
+            </p>
+            <h1 id="lp-h1">{c.h1}</h1>
+            <p className="lp-sub">{sub}</p>
+            <div className="lp-cta-row">
+              <div className="lp-links">
+                <a href="#book" className="lp-btn" data-cta="hero">
+                  {c.ctaHero}
+                  <span aria-hidden="true">{arrow}</span>
+                </a>
+                {waHref && (
+                  <a href={waHref} className="lp-btn line" target="_blank" rel="noopener" data-cta="hero_whatsapp">
+                    {c.waCta}
+                  </a>
+                )}
+              </div>
+              <dl className="lp-facts">
                 {facts.map((f) => (
                   <div key={f.k}>
                     <dt>{f.v}</dt>
@@ -128,7 +154,19 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                   </div>
                 ))}
               </dl>
-              {priceLine && <p className="lp-note" style={{ color: "#c9cbcf" }}>{priceLine}</p>}
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="how-h" className="lp-sec light">
+          <div className="lp-wrap lp-booking">
+            <div className="lp-col">
+              <h2 id="how-h">{c.howT}</h2>
+              <ol className="lp-how">
+                {[c.how1, c.how2, c.how3].map((x) => (
+                  <li key={x}>{x.replace("{h}", String(settings.requestHours))}</li>
+                ))}
+              </ol>
             </div>
             {room ? (
               <LpBooking
@@ -150,29 +188,27 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
           </div>
         </section>
 
-        <section aria-labelledby="g-h" className="lp-sec dark">
-          <div className="lp-wrap lp-stack">
-            <div className="lp-head">
-              <h2 id="g-h" style={{ maxWidth: 720 }}>
-                {c.galT}
-              </h2>
-              <p className="lp-lead">{c.galSub}</p>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-              <figure className="lp-fig" style={{ flex: "2 1 min(100%,520px)", minHeight: "clamp(240px,40vw,520px)" }}>
-                <Image src={photo} alt={roomAlt} fill sizes="(min-width: 1024px) 60vw, 100vw" />
-              </figure>
-              <div style={{ flex: "1 1 min(100%,280px)", display: "flex", flexWrap: "wrap", gap: 14 }}>
-                <figure className="lp-fig" style={{ flex: "1 1 min(100%,220px)", minHeight: "clamp(180px,24vw,250px)" }}>
-                  <Image src="/uploads/assets-1792344398893-10qe.jpg" alt={c.alt2} fill sizes="(min-width: 1024px) 30vw, 100vw" style={{ objectPosition: "center 40%" }} />
-                </figure>
-                <figure className="lp-fig" style={{ flex: "1 1 min(100%,220px)", minHeight: "clamp(180px,24vw,250px)" }}>
-                  <Image src="/uploads/assets-1792344398884-f06p.png" alt={c.alt3} fill sizes="(min-width: 1024px) 30vw, 100vw" />
-                </figure>
+        {gallery.length > 0 && (
+          <section aria-labelledby="g-h" className="lp-sec dark">
+            <div className="lp-wrap lp-stack">
+              <div className="lp-head">
+                <h2 id="g-h" style={{ maxWidth: 720 }}>
+                  {c.galT}
+                </h2>
+                <p className="lp-lead">{c.galSub}</p>
+              </div>
+              {/* A strip to swipe on phones, a mosaic on wide screens. */}
+              <div className="lp-gal" role="group" aria-labelledby="g-h" tabIndex={0}>
+                {gallery.map((g) => (
+                  <figure key={g.src}>
+                    <Image src={g.src} alt={g.alt} fill sizes="(min-width: 900px) 50vw, 85vw" />
+                    <figcaption aria-hidden="true">{g.alt}</figcaption>
+                  </figure>
+                ))}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section aria-labelledby="inc-h" className="lp-sec light">
           <div className="lp-wrap lp-stack" style={{ gap: 32 }}>
@@ -199,37 +235,40 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
           </div>
         </section>
 
-        <section aria-labelledby="mem-h" className="lp-sec dark" style={{ paddingBlock: "clamp(48px,6vw,88px)" }}>
-          <div className="lp-wrap">
-            <div className="lp-mem">
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <p className="k">{c.memK}</p>
-                <h2 id="mem-h">{c.memT}</h2>
-                <p className="t">{c.memP}</p>
-              </div>
-              <div className="lp-mem-side">
-                <div className="lp-mem-price">
-                  <b>{money(settings.memberPrice)}</b>
-                  <span>{c.memPer}</span>
-                </div>
-                <ul>
-                  {memB.map((x) => (
-                    <li key={x}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C3A46A" aria-hidden="true" style={{ strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", flex: "none" }}>
-                        <path d="M20 6 9 17l-5-5" />
-                      </svg>
-                      {x}
-                    </li>
-                  ))}
-                </ul>
-                <Link href={`/${lang}/membership`} className="lp-btn" style={{ height: 52, fontSize: 16 }} data-cta="membership">
-                  {c.memCta}
-                  <span aria-hidden="true">{arrow}</span>
-                </Link>
-              </div>
+        {plans.length > 0 && (
+          <section aria-labelledby="price-h" className="lp-sec dark">
+            <div className="lp-wrap lp-stack">
+              <h2 id="price-h">{c.priceT}</h2>
+              <ul className="lp-plans">
+                {plans.map((p) => (
+                  <li key={p.id}>
+                    <h3>{p.name}</h3>
+                    <p className="amt">
+                      <b>{p.price}</b> <span>{vatNote}</span>
+                    </p>
+                    <p className="times">
+                      {p.times.map((x) => (
+                        <span key={x}>{x}</span>
+                      ))}
+                    </p>
+                    <a href="#book" className="lp-btn" data-pkg={p.id} data-cta={`price_${p.id}`} aria-label={`${c.priceCta}: ${p.name}`}>
+                      {c.priceCta}
+                      <span aria-hidden="true">{arrow}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="lp-strip">
+                <span>
+                  <b>{c.memK}</b>{" "}
+                  {he
+                    ? `ב־${money(settings.memberPrice)} + מע״מ לחודש: ${discount}% הנחה על כל שריון, והזמנה גם לאותו היום לפי מקום פנוי.`
+                    : `for ${money(settings.memberPrice)} + VAT a month: ${discount}% off every booking, and same-day booking when the room is free.`}
+                </span>
+              </p>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section aria-labelledby="faq-h" className="lp-sec white">
           <div className="lp-wrap lp-two" style={{ gap: "clamp(28px,5vw,72px)" }}>
@@ -252,7 +291,13 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
             <div className="lp-col lp-loc">
               <h2>{c.locT}</h2>
               <p className="addr">{s.address}</p>
-              <p className="hrs">{[s.hoursA, s.hoursB].filter(Boolean).join(" · ")}</p>
+              <p className="hrs">
+                {hours.map((x) => (
+                  <span key={x.d}>
+                    {x.d} <bdi dir="ltr">{x.v}</bdi>
+                  </span>
+                ))}
+              </p>
               <div className="lp-links">
                 <a className="lp-link light" href={`https://waze.com/ul?q=${q}&navigate=yes`} target="_blank" rel="noopener">
                   Waze
@@ -260,6 +305,16 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                 <a className="lp-link line" href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noopener">
                   Google Maps
                 </a>
+                {phone && (
+                  <a className="lp-link line" href={phone.href} data-cta="phone">
+                    <bdi dir="ltr">{phone.label}</bdi>
+                  </a>
+                )}
+                {waHref && (
+                  <a className="lp-link wa" href={waHref} target="_blank" rel="noopener" data-cta="whatsapp">
+                    WhatsApp
+                  </a>
+                )}
               </div>
               <a href="#book" className="lp-cta-big" data-cta="bottom">
                 {c.ctaBottom}
@@ -269,8 +324,8 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
           </div>
         </section>
       </main>
-      <LpFooter lang={lang} c={c} />
-      {room && <LpStickyBar watch={["book"]} href="#book" title={money(room.price)} sub={c.per3k} bold cta={c.ctaTop} />}
+      <LpFooter lang={lang} c={c} siteLinks={false} />
+      {room && <LpStickyBar watch={["lp-hero", "book"]} href="#book" title={money(room.price)} sub={c.per3k} bold cta={c.ctaTop} />}
     </>
   );
 }

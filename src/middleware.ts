@@ -17,6 +17,10 @@ export async function middleware(request: NextRequest) {
   const isAuthRoute = pathname.startsWith("/auth/") || pathname === "/admin" || pathname.startsWith("/admin/");
   const hasLocale = LOCALES.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`));
 
+  // The short campaign address: /lp (or /he/lp, /en/lp) opens the meeting-room landing page and keeps the campaign tags.
+  const lp = pathname.match(/^(?:\/(he|en))?\/lp\/?$/);
+  if (lp) return absoluteRedirect(request.url, `/${lp[1] ?? pickLocale(request)}/lp/meeting-room${request.nextUrl.search}`);
+
   if (!hasLocale && !isAuthRoute) {
     return absoluteRedirect(request.url, `/${pickLocale(request)}${pathname === "/" ? "" : pathname}${request.nextUrl.search}`);
   }
