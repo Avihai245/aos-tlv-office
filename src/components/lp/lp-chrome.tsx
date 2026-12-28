@@ -4,8 +4,8 @@ import type { Lang } from "@/i18n";
 type Head = { skip: string; langBtn: string; langAria: string; ctaTop: string };
 type Foot = { footAria: string; toSite: string; privacy: string; a11y: string; terms?: string };
 
-/** Page header of a landing page: the logo (back to the site), the language switch and the one action. */
-export function LpHeader({ lang, c, ctaHref, langHref }: { lang: Lang; c: Head; ctaHref: string; langHref: string }) {
+/** Page header of a landing page: the logo (back to the site unless siteLinks is off), the language switch and the one action. */
+export function LpHeader({ lang, c, ctaHref, langHref, siteLinks = true }: { lang: Lang; c: Head; ctaHref: string; langHref: string; siteLinks?: boolean }) {
   const other = lang === "he" ? "en" : "he";
   return (
     <>
@@ -14,9 +14,13 @@ export function LpHeader({ lang, c, ctaHref, langHref }: { lang: Lang; c: Head; 
       </a>
       <header className="lp-hdr">
         <div className="lp-wrap">
-          <Link href={`/${lang}`} aria-label="AOS" className="lp-logo">
-            AOS
-          </Link>
+          {siteLinks ? (
+            <Link href={`/${lang}`} aria-label="AOS" className="lp-logo">
+              AOS
+            </Link>
+          ) : (
+            <span className="lp-logo">AOS</span>
+          )}
           <div className="lp-hdr-act">
             <a href={langHref} className="lp-lang" hrefLang={other} lang={other} aria-label={`${c.langBtn} · ${c.langAria}`}>
               {c.langBtn}
@@ -31,13 +35,13 @@ export function LpHeader({ lang, c, ctaHref, langHref }: { lang: Lang; c: Head; 
   );
 }
 
-export function LpFooter({ lang, c }: { lang: Lang; c: Foot }) {
+export function LpFooter({ lang, c, siteLinks = true }: { lang: Lang; c: Foot; siteLinks?: boolean }) {
   return (
     <footer className="lp-ftr">
       <div className="lp-wrap">
         <span className="lp-ftr-logo">AOS</span>
         <nav aria-label={c.footAria}>
-          <Link href={`/${lang}`}>{c.toSite}</Link>
+          {siteLinks && <Link href={`/${lang}`}>{c.toSite}</Link>}
           {c.terms && <Link href={`/${lang}/terms`}>{c.terms}</Link>}
           <Link href={`/${lang}/privacy`}>{c.privacy}</Link>
           <Link href={`/${lang}/accessibility`}>{c.a11y}</Link>

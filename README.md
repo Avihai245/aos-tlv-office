@@ -84,6 +84,7 @@ Links shared with the old UUID addresses redirect permanently (308) to the slug 
 ## Landing pages and marketing stats
 
 - `/he|en/lp/offices` (tour request, becomes an inquiry with source `lp-office`) and `/he|en/lp/meeting-room` (booking card with the same availability, hold and request functions as the booking page, source `lp-room`).
+  `/lp` (also `/he/lp`, `/en/lp`) is the short address for ads: it redirects to the meeting-room page and keeps the campaign tags.
   They live in their own route group `(lp)` with a dark layout, are `noindex` and are not in the sitemap: they are meant for paid campaigns.
 - Campaign tags (`utm_source`, `utm_medium`, `utm_campaign`) are read from the address, kept for the visit and written on the inquiry or booking request.
   Each visit adds one to a daily counter per campaign (`lp_view`, no personal data), and events (`lp_view`, `lp_cta_click`, `select_date`, `select_time`, `begin_checkout`, `generate_lead`, `booking_request_submit`) go to `window.dataLayer` for a tag manager.
