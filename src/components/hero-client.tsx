@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useSlotsView } from "./live-slots";
 
-export type HeroRoom = { price: string; per: string; cap: string; avail: string; dot: string; tax: string };
-export type HeroDate = { href: string; dow: string; day: string; sub: string; aria: string };
+export type HeroRoom = { price: string; per: string; cap: string; tax: string };
 
 const VIMEO = "https://player.vimeo.com/video/1240299050?background=1&autoplay=1&loop=1&muted=1&autopause=0&controls=0&dnt=1&playsinline=1";
 
@@ -94,7 +94,6 @@ export function HeroPanel({
   officesHref,
   contactHref,
   room,
-  dates,
   offFrom,
   offFromSub,
 }: {
@@ -104,10 +103,11 @@ export function HeroPanel({
   officesHref: string;
   contactHref: string;
   room: HeroRoom | null;
-  dates: HeroDate[];
   offFrom: string;
   offFromSub: string;
 }) {
+  const slots = useSlotsView();
+  const dates = slots?.dates ?? [];
   const [tab, setTab] = useState<"room" | "office">("room");
   const tabs = [
     ["room", labels.room],
@@ -135,8 +135,8 @@ export function HeroPanel({
             <div className="hp-side">
               <span>{room.cap}</span>
               <span className="av">
-                <i className="dot" style={{ background: room.dot }} />
-                {room.avail}
+                <i className="dot" style={{ background: slots?.dot }} />
+                {slots?.avail}
               </span>
             </div>
           </div>

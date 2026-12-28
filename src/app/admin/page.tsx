@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MemberActivate } from "@/components/admin/member-activate";
 import { Tag, bookingTone } from "@/components/admin/ui";
 import { BookingRow, bookingView, getRoomNames, money, nowMs, weekOccupancy } from "@/lib/admin";
+import { getSiteLive } from "@/lib/data";
 import { fmtDate, fmtLong, nowIL } from "@/lib/format";
 import { payText, statusText } from "@/i18n";
 import { createClient } from "@/lib/supabase/server";
@@ -9,11 +10,11 @@ import { createClient } from "@/lib/supabase/server";
 export default async function Overview() {
   const supabase = await createClient();
   const today = nowIL().key;
-  const roomNames = await getRoomNames();
   const since = new Date(nowMs() - 2 * 864e5).toISOString();
   const head = { count: "exact", head: true } as const;
 
-  const [bks, confirmed, pays, offices, inq, newInq, cus, mems, refunds] = await Promise.all([
+  // One round trip to the database for everything that does not depend on another answer.
+  const [bks, confirmed, pays, offices, inq, newInq, cus, mems, refunds, ptCount, tkCount, roomNames] = await Promise.all([
     supabase.from("bookings").select("*").in("status", ["pending_payment", "confirmed"]).gte("ends_at", since).order("starts_at").limit(500),
     supabase.from("bookings").select("id", head).eq("status", "confirmed"),
     supabase.from("payments").select("amount"),
@@ -23,6 +24,10 @@ export default async function Overview() {
     supabase.from("customers_v").select("id,name,email,created_at").order("created_at", { ascending: false }).limit(5),
     supabase.from("memberships").select("user_id,status,since,until,total"),
     supabase.from("bookings").select("id", head).eq("pay", "refund_pending"),
+    supabase.from("bookings").select("id", head).eq("status", "pending_payment"),
+    supabase.from("tickets").select("id", head).eq("status", "open"),
+    getRoomNames(),
+    getSiteLive(), // read here so weekOccupancy() finds it ready
   ]);
 
   const rows = (bks.data ?? []) as BookingRow[];
@@ -43,10 +48,6 @@ export default async function Overview() {
   const pending = memRows.filter((m) => m.status === "pending_payment");
   const memRevenue = active.reduce((s, m) => s + Number(m.total), 0);
 
-  const [ptCount, tkCount] = await Promise.all([
-    supabase.from("bookings").select("id", head).eq("status", "pending_payment"),
-    supabase.from("tickets").select("id", head).eq("status", "open"),
-  ]);
   const alerts = [
     { n: ptCount.count ?? 0, text: (n: number) => `${n} בקשות הזמנה ממתינות לתשלום`, href: "/admin/bookings?s=pending_payment", action: "לבדיקה" },
     { n: refunds.count ?? 0, text: (n: number) => `${n} החזרים ממתינים לטיפול`, href: "/admin/bookings", action: "להזמנות" },

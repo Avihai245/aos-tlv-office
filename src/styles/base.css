@@ -296,3 +296,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
   body:has(.room-bar) .a11y-fab { bottom: 88px }
   body:has(.room-bar) .a11y-panel { bottom: 146px }
 }
+.page-load { max-width: 1180px; box-sizing: border-box; margin: 0 auto; min-height: 60vh; padding: 28px clamp(16px, 4vw, 40px); display: grid; align-content: start; gap: 16px }
+.page-load i { display: block; height: 96px; border-radius: 14px; background: var(--bg-3); animation: aosFade 0.8s ease-in-out infinite alternate }
+.page-load i:first-child { height: 38px; width: min(280px, 60%) }
+@media (prefers-reduced-motion: reduce) { .page-load i { animation: none } }

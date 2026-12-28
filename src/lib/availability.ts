@@ -56,3 +56,14 @@ export function nextSlotLinks(slots: Slot[], t: Dict, lang: Lang, hrefOf: (s: Sl
       aria: `${fmtLong(s.day, lang)} ${hm(s.start)}–${hm(s.end)}`,
     }));
 }
+
+/** What the home page shows of the room's availability. */
+export function slotsView(slots: Slot[], t: Dict, lang: Lang, roomHref: string) {
+  const { dot, avail } = availOf(slots, t, lang);
+  return {
+    dot,
+    avail,
+    dates: heroDates(slots, t, lang, (d) => `${roomHref}?d=${d}`),
+    next: nextSlotLinks(slots, t, lang, (x) => `${roomHref}?d=${x.day}&s=${x.start}&p=p3`),
+  };
+}

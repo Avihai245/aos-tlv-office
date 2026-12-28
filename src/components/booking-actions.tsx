@@ -5,6 +5,7 @@ import { useState } from "react";
 import { errText, type Dict, type Lang } from "@/i18n";
 import { pad } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
+import { refreshViewer } from "@/lib/viewer-client";
 
 /** Downloads an .ics file so the booking can be added to any calendar app. */
 export function AddToCalendar({
@@ -82,6 +83,7 @@ export function SignOutButton({ lang, label, className }: { lang: Lang; label: s
       className={className}
       onClick={async () => {
         await createClient().auth.signOut();
+        void refreshViewer();
         router.push(`/${lang}`);
         router.refresh();
       }}

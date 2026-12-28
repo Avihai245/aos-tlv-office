@@ -9,14 +9,13 @@ import { RoomGallery } from "@/components/room-gallery";
 import { getT, isLang, tr } from "@/i18n";
 import { availOf } from "@/lib/availability";
 import { mapQuery, siteText } from "@/lib/contact";
-import { getSite, getViewer } from "@/lib/data";
+import { getSite } from "@/lib/data";
 import { addDays, fixRanges, imgSrc, money, todayKey } from "@/lib/format";
 import { buildFaqs } from "@/lib/faq";
 import { breadcrumbSchema, faqSchema, graph, roomSchema } from "@/lib/schema";
 import { langUrl, pageMeta } from "@/lib/seo";
 import { featIntro, roomFeatures } from "@/lib/room-features";
 import { availability } from "@/lib/slots-server";
-import { createClient } from "@/lib/supabase/server";
 import type { Slot } from "@/lib/types";
 import { isUuid, queryOf, roomPath } from "@/lib/urls";
 
@@ -49,7 +48,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
   const sp = await searchParams;
   const t = getT(lang);
   const he = lang === "he";
-  const [site, viewer] = await Promise.all([getSite(), getViewer()]);
+  const site = await getSite();
   const { settings, packages } = site;
   const room = site.rooms.find((r) => r.slug === slug);
   if (!room) {
@@ -69,9 +68,8 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
   const sRaw = Number(one(sp.s));
   const start = date && pkg && Number.isFinite(sRaw) ? sRaw : null;
 
-  const supabase = await createClient();
   const need = Array.from(new Set(["p3", ...(pkg ? [pkg] : [])]));
-  const lists = await Promise.all(need.map((p) => availability(supabase, !!viewer, room.id, today, 62, p)));
+  const lists = await Promise.all(need.map((p) => availability(room.id, today, 62, p)));
   const initialSlots: Record<string, Slot[]> = Object.fromEntries(need.map((p, i) => [p, lists[i]]));
   const av = availOf(initialSlots.p3, t, lang);
 
@@ -154,7 +152,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
               taxPct: settings.taxPct,
               memberDiscount: settings.memberDiscount,
             }}
-            viewer={viewer ? { id: viewer.id, name: viewer.name, email: viewer.email, phone: viewer.phone, isMember: viewer.isMember } : null}
+            today={today}
             initial={{ date, start, pkg }}
             initialSlots={initialSlots}
             roomHref={roomPath(lang, room)}
@@ -162,7 +160,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
         </div>
 
         <div className="wrap" style={{ paddingTop: "clamp(24px,3vw,36px)" }}>
-          <MembershipBanner lang={lang} t={t} room={room} settings={settings} viewer={viewer} solid />
+          <MembershipBanner lang={lang} t={t} roomPrice={room.price} settings={{ memberPrice: settings.memberPrice, memberDiscount: settings.memberDiscount }} solid />
         </div>
 
         <div className="rm-gal">

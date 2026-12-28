@@ -9,7 +9,7 @@ import { dirOf, getT, isLang, tr } from "@/i18n";
 import { graph, businessSchema, websiteSchema } from "@/lib/schema";
 import { SITE_URL } from "@/lib/seo";
 import { display, frank, plex } from "@/lib/fonts";
-import { getSite, getViewer } from "@/lib/data";
+import { getSite } from "@/lib/data";
 import { roomPath } from "@/lib/urls";
 import "@/styles/base.css";
 import "@/styles/home.css";
@@ -49,7 +49,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   const t = getT(lang);
-  const [site, viewer] = await Promise.all([getSite(), getViewer()]);
+  const site = await getSite();
   const bookHref = site.rooms.length === 1 ? roomPath(lang, site.rooms[0]) : `/${lang}/rooms`;
   const ld = graph(businessSchema(lang, site), websiteSchema(lang));
 
@@ -60,11 +60,11 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
           <a href="#main" className="skip">
             {t.skip}
           </a>
-          <SiteHeader lang={lang} t={t} viewer={viewer} bookHref={bookHref} />
+          <SiteHeader lang={lang} t={t} bookHref={bookHref} />
           <main id="main" tabIndex={-1}>
             {children}
           </main>
-          <SiteFooter lang={lang} t={t} c={site.settings.content} viewer={viewer} bookHref={bookHref} />
+          <SiteFooter lang={lang} t={t} c={site.settings.content} bookHref={bookHref} />
           <A11yWidget lang={lang} t={t} />
           <CookieNotice lang={lang} />
         </div>
