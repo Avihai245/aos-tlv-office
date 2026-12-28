@@ -82,20 +82,25 @@
 .mr-links a { height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--field); border-radius: 14px; background: #fff; color: var(--ink); font-weight: 600 }
 .mr-links a:hover { border-color: var(--ink) }
 .lp-hdr.solo .lp-pill { display: none }
-/* On phones the accessibility button sits in the header row, so it never covers the calendar or the prices. */
+/* On phones the accessibility button stays fixed at the bottom left, in both languages, at one height that also clears the sticky bar. */
 @media (max-width: 899px) {
-  body.lp:has(.mr) .a11y-fab { position: absolute; top: 16px; bottom: auto !important; inset-inline-end: calc(clamp(16px, 5vw, 96px) + 82px) }
+  body.lp:has(.mr) .a11y-fab { inset-inline: auto; left: 12px; bottom: calc(84px + env(safe-area-inset-bottom)) }
+  body.lp:has(.mr) .a11y-panel { inset-inline: auto; left: 12px; bottom: calc(142px + env(safe-area-inset-bottom)) }
+  body.lp:has(.mr) .lp-ftr { padding-bottom: calc(140px + env(safe-area-inset-bottom)) }
 }
 
 @media (min-width: 900px) {
   .mr-in { padding-inline: 32px }
   .mr-media { height: 100% }
-  .mr-media::after { background: linear-gradient(180deg, rgba(15, 14, 12, 0.5), rgba(15, 14, 12, 0.2) 40%, rgba(15, 14, 12, 0.72)) }
-  .mr-top-grid { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 56px; align-items: end; padding-block: 104px 56px }
-  .mr-copy { min-height: 0; padding: 0 0 12px; gap: 14px }
-  .mr-copy h1 { font-size: clamp(56px, 6vw, 84px) }
+  /* The shade is deepest behind the headline and clears towards the middle of the picture. */
+  .mr-media::after { --to: 90deg; background: linear-gradient(var(--to), rgba(15, 14, 12, 0.9), rgba(15, 14, 12, 0.76) 34%, rgba(15, 14, 12, 0.22) 66%, rgba(15, 14, 12, 0.3)), linear-gradient(180deg, rgba(15, 14, 12, 0.45), rgba(15, 14, 12, 0) 24%) }
+  [dir="rtl"] .mr-media::after { --to: 270deg }
+  .mr-top-grid { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 56px; align-items: center; padding-block: 104px 56px }
+  .mr-copy { min-height: 0; padding: 0; gap: 18px }
+  .mr-copy h1 { font-size: clamp(60px, 7.2vw, 104px); line-height: 1 }
+  [dir="ltr"] .mr-copy h1 { font-size: clamp(50px, 5.1vw, 72px); line-height: 1.06; text-wrap: balance }
   .mr-copy p { font-size: 17px }
-  .mr-copy .sub { font-size: 20px; text-wrap: balance }
+  .mr-copy .sub { font-size: 20px; text-wrap: balance; max-width: 25em }
   .mr-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; overflow: visible }
   .lp-hdr.solo .lp-wrap { max-width: 1200px; margin-inline: auto; padding-inline: 32px }
   .mr .lp-book, .mr-prices { margin-inline: 0 }
