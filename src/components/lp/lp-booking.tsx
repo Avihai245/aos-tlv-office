@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
-import { addDays, dowOf, fmtLong, money, pad, parseKey, phoneOk, range, todayKey } from "@/lib/format";
+import { addDays, dowOf, fmtLong, money, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import type { RoomCopy } from "@/lib/lp-copy";
 import { fetchSlots } from "@/lib/slots";
 import { createClient } from "@/lib/supabase/client";
@@ -63,19 +63,17 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
   }, [list, room.hours, today]);
   const date = pickedDate && days.some((d) => d.k === pickedDate && d.st === "open") ? pickedDate : days.find((d) => d.st === "open")?.k ?? null;
   const loading = !!pkg && !slotsBy[pkg];
+  const open = days.filter((d) => d.st === "open");
   const slots = pkg && date && !loading ? list.filter((s) => s.day === date) : [];
   const chosen = pkg && date && start !== null ? slots.find((s) => s.start === start && s.state === "free") ?? null : null;
   const end = chosen && pk ? chosen.start + pk.hours : null;
 
   const base = (p: Pkg) => (p.id === "half" ? room.priceHalf : p.id === "day" ? room.priceDay : room.price);
   const priceOf = (p: Pkg) => money(member ? Math.round(base(p) * (1 - cfg.memberDiscount) * 100) / 100 : base(p));
-  const vatNote = cfg.taxMode === "added" ? c.plusVat : cfg.taxMode === "included" ? c.inclVat : c.finalP;
   const stateText = (s: string) => ({ held: he ? "שמור זמנית" : "On hold", booked: he ? "תפוס" : "Booked", blocked: he ? "לא זמין" : "Unavailable", past: he ? "עבר" : "Past", members_only: c.members })[s] ?? "";
   const dayLabel = (k: string) => fmtLong(k, lang).replace(/\s\d{4}$/, "");
   const when = chosen && end !== null ? `${dayLabel(chosen.day)} · ${range(chosen.start, end)}` : c.noTime;
   const total = chosen ? money(chosen.total) + (cfg.taxMode === "added" ? ` ${c.inclVatShort}` : "") : "";
-  const steps = [c.stTime, c.stDetails, c.stDone];
-  const stepIdx = step === "pick" ? 0 : step === "details" ? 1 : 2;
 
   async function loadPkg(p: string) {
     const rows = await fetchSlots(supabase, room.id, today, DAYS, p);
@@ -164,139 +162,92 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
   };
 
   const needPhone = !!uid && !phone;
-  const pkgTitle = c.pkTitle;
 
   return (
     <div id="book" className="lp-book">
-      <div className="lp-book-top">
-        <div>
-          <h2>{c.bookT}</h2>
-          <p>{c.bookSub}</p>
-        </div>
-        <div className="lp-price">
-          <b>{pk ? priceOf(pk) : money(member ? Math.round(room.price * (1 - cfg.memberDiscount) * 100) / 100 : room.price)}</b>
-          <span>
-            {pk && pk.id !== "p3" ? (he ? pk.nameHe : pk.nameEn) : c.per3k} · {vatNote}
-          </span>
-        </div>
-      </div>
-      <ol aria-label={c.stepsAria} className="lp-steps">
-        {steps.map((l, i) => (
-          <li key={l} className={i <= stepIdx ? "on" : ""} aria-current={i === stepIdx ? "step" : undefined}>
-            <i aria-hidden="true" />
-            {l}
-          </li>
-        ))}
-      </ol>
+      <h2>{step === "done" ? c.doneT : c.bookT}</h2>
 
       {step === "pick" && (
         <>
-          <div className="lp-blk">
-            <div className="lp-blk-h">
-              <b>{c.pickDay}</b>
-              <span>{[...new Set(days.map((d) => parseKey(d.k).toLocaleDateString(loc, { timeZone: "UTC", month: "long" })))].join(" – ")}</span>
-            </div>
-            <div role="group" aria-label={c.pickDay} className="lp-days">
-              {days.map((d) => {
-                const ok = d.st === "open";
-                const sub = ok ? `${d.free}` : d.st === "closed" ? c.closed : d.st === "full" ? c.full : c.members;
-                return (
-                  <button
-                    key={d.k}
-                    type="button"
-                    className="lp-day"
-                    disabled={!ok}
-                    aria-pressed={d.k === date}
-                    aria-label={`${dayLabel(d.k)}, ${ok ? `${d.free} ${c.freeAria}` : sub}`}
-                    onClick={() => {
-                      setPickedDate(d.k);
-                      setStart(null);
-                      setHint(false);
-                      track("select_date", { lp: "meeting_room" });
-                    }}
-                  >
-                    <span className="wd">{parseKey(d.k).toLocaleDateString(loc, { timeZone: "UTC", weekday: he ? "narrow" : "short" })}</span>
-                    <b>{parseKey(d.k).getUTCDate()}</b>
-                    <span className="s">{sub}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="lp-note">
-              {c.legendNarrow}
-              {member ? c.sameDayMem : c.sameDay}
-            </p>
-            {days.every((d) => d.st !== "open") && <p className="lp-empty soft">{c.noDays}</p>}
+          <div role="group" aria-label={c.pkTitle} className="mr-seg">
+            {packages.map((p) => (
+              <button key={p.id} type="button" aria-pressed={p.id === pkg} onClick={() => pickPkg(p)}>
+                {he ? p.nameHe : p.nameEn}
+                <b>{priceOf(p)}</b>
+              </button>
+            ))}
           </div>
 
-          <div className="lp-blk">
-            <b>{pkgTitle}</b>
-            <div role="group" aria-label={pkgTitle} className="lp-pks">
-              {packages.map((p) => (
-                <button key={p.id} type="button" className="lp-pk" aria-pressed={p.id === pkg} onClick={() => pickPkg(p)}>
-                  <b>{he ? p.nameHe : p.nameEn}</b>
-                  <span className="hrs">
-                    {p.starts.map((s) => (
-                      <bdi key={s} dir="ltr">{`${pad(s)}–${pad(s + p.hours)}`}</bdi>
-                    ))}
-                  </span>
-                  <b>{priceOf(p)}</b>
+          <div>
+            <div className="mr-lbl">
+              <b>{c.pickDay}</b>
+              <span>{[...new Set(open.map((d) => parseKey(d.k).toLocaleDateString(loc, { timeZone: "UTC", month: "long" })))].join(" – ")}</span>
+            </div>
+            {/* Only days that can be booked, in one row that scrolls sideways. */}
+            <div role="group" aria-label={c.pickDay} className="mr-days">
+              {open.map((d) => (
+                <button
+                  key={d.k}
+                  type="button"
+                  aria-pressed={d.k === date}
+                  aria-label={`${dayLabel(d.k)}, ${d.free} ${c.freeAria}`}
+                  onClick={() => {
+                    setPickedDate(d.k);
+                    setStart(null);
+                    setHint(false);
+                    track("select_date", { lp: "meeting_room" });
+                  }}
+                >
+                  {parseKey(d.k).toLocaleDateString(loc, { timeZone: "UTC", weekday: he ? "narrow" : "short" })}
+                  <b>{parseKey(d.k).getUTCDate()}</b>
                 </button>
               ))}
             </div>
+            {!loading && !open.length && <p className="lp-empty soft">{c.noDays}</p>}
           </div>
 
-          <div className="lp-blk">
-            <b>
-              {c.pickTime}
-              {date ? ` · ${dayLabel(date)}` : ""}
-            </b>
-            {!pkg && <p className="lp-empty">{c.pkFirst}</p>}
-            {loading && (
-              <p role="status" className="lp-empty soft">
-                {c.loading}
-              </p>
-            )}
-            {pkg && date && !loading && !slots.some((s) => s.state === "free") && <p className="lp-empty soft">{c.noSlots}</p>}
-            <div role="group" aria-label={c.pickTime} className="lp-slots">
+          <div>
+            <div className="mr-lbl">
+              <b>{c.pickTime}</b>
+              {date && <span>{dayLabel(date)}</span>}
+            </div>
+            <div role="group" aria-label={c.pickTime} className="mr-times">
+              {loading && <p role="status">{c.loading}</p>}
               {slots.map((s) => {
                 const free = s.state === "free";
                 return (
                   <button
                     key={s.start}
                     type="button"
-                    className="lp-slot"
                     disabled={!free}
                     aria-pressed={free && s.start === start}
+                    aria-label={free ? undefined : `${range(s.start, s.end)}, ${stateText(s.state)}`}
                     onClick={() => {
                       setStart(s.start === start ? null : s.start);
                       setHint(false);
                       track("select_time", { lp: "meeting_room" });
                     }}
                   >
-                    <b>{range(s.start, s.end)}</b>
-                    <span>{free ? money(s.total) : stateText(s.state)}</span>
+                    <bdi dir="ltr">{range(s.start, s.end)}</bdi>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="lp-sum">
-            <div className="lp-sum-row">
-              <span>{when}</span>
-              <b>{total}</b>
-            </div>
-            <button type="button" className="lp-submit dark" onClick={cont} data-cta="continue" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-              {c.cont}
-              <span aria-hidden="true">{arrow}</span>
-            </button>
-            {hint && (
-              <p role="alert" className="lp-err">
-                {c.needPick}
-              </p>
-            )}
-          </div>
+          <button type="button" className="lp-submit" onClick={cont} data-cta="continue">
+            {c.cont}
+            {total && ` · ${total}`}
+            <span aria-hidden="true"> {arrow}</span>
+          </button>
+          {hint && (
+            <p role="alert" className="lp-err">
+              {c.needPick}
+            </p>
+          )}
+          <p className="lp-note">
+            {c.noCharge} {member ? c.sameDayMem : c.sameDay}
+          </p>
         </>
       )}
 
@@ -367,7 +318,6 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
               <path d={CHECK} />
             </svg>
           </span>
-          <h3>{c.doneT}</h3>
           <dl className="lp-dl-done">
             <dt>{c.refL}</dt>
             <dd style={{ direction: "ltr", textAlign: "start" }}>{done.ref}</dd>
