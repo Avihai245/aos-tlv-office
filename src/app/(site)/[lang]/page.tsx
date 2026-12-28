@@ -12,6 +12,7 @@ import { HeroNext, LiveSlots, NextSlots } from "@/components/live-slots";
 import { MapEmbed } from "@/components/map-embed";
 import { MembershipBanner } from "@/components/membership-banner";
 import { OfficeExplorer } from "@/components/office-explorer";
+import { SavedLang } from "@/components/saved-lang";
 import { getT, isLang, tr } from "@/i18n";
 import { slotsView } from "@/lib/availability";
 import { contactLinks, mapQuery, siteText } from "@/lib/contact";
@@ -115,6 +116,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   return (
     <LiveSlots lang={lang} t={t} roomId={room?.id ?? null} roomHref={roomHref} initial={slotsView(slots, t, lang, roomHref)} renderedAt={nowMs()}>
+      <SavedLang lang={lang} />
       <JsonLd data={graph(faqSchema(faqs))} />
       <section aria-labelledby="hero-h" className="hero">
         <div aria-hidden="true" className="hero-bg">
