@@ -1,52 +1,82 @@
-/* Booking the meeting room (src/components/book-room.tsx): the same card on the room page (.bk) and on the landing page (.lp-book). */
+/* Booking the meeting room (src/components/book-room.tsx): the same card on the room page (.bk) and on the landing page (.lp-book).
+   One step on the screen at a time. */
 .bq { container-type: inline-size; scroll-margin-top: 84px }
 .bq h2 { margin: 0; font-size: 25px; line-height: 1.2 }
 .bk { border: 1px solid var(--line); border-radius: 24px; background: #fff; box-shadow: 0 30px 70px -48px rgba(17, 18, 20, 0.55); padding: 20px 16px; display: flex; flex-direction: column; gap: 18px }
-.bq-pick, .bq-details, .bq-side, .bq-go { display: flex; flex-direction: column; gap: 18px; min-width: 0 }
-.bq-go { gap: 10px }
-.bq p { margin: 0 }
+.bq p, .bq dl, .bq dd { margin: 0 }
+.bq bdi, .bq-when { white-space: nowrap }
 
-.bq-lbl { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 4px; font-size: 17px }
-.bq-lbl span { font-size: 15px; color: var(--g2) }
-.bq-lbl b, .bq bdi, .bq-when { white-space: nowrap }
-.bq-nav { display: flex; align-items: center; gap: 6px }
-.bq-nav button { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--field); border-radius: 12px; background: #fff; color: var(--ink); cursor: pointer }
-.bq-nav button:disabled { opacity: 0.35; cursor: default }
-[dir="rtl"] .bq-nav svg { transform: scaleX(-1) }
+/* Where you are; steps already done lead back */
+.bq-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.bq-steps li { border-top: 3px solid var(--line); transition: border-color 0.3s }
+.bq-steps [data-on] { border-color: var(--gold-text) }
+.bq-steps button { width: 100%; min-height: 44px; padding: 0; display: flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--g2); font: 400 15px/1.2 var(--font-body); cursor: pointer }
+.bq-steps button:disabled { cursor: default }
+.bq-steps i { font-style: normal }
+.bq-steps svg { color: var(--gold-text) }
+.bq-steps [aria-current] { color: var(--ink); font-weight: 700 }
 
-.bq-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px }
-.bq-days button, .bq-hours button { border: 1px solid var(--field); border-radius: 14px; background: #fff; color: var(--g1); font: 400 14px/1.3 var(--font-body); cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s }
-.bq-days button { height: 62px; padding: 0 }
-.bq-days b { display: block; font-size: 20px; color: var(--ink) }
-.bq-hours + .bq-hours { margin-top: 12px }
-.bq-hours > span { display: block; margin-bottom: 6px; font-size: 15px; color: var(--g2) }
-.bq-hours > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px }
-.bq-hours button { min-height: 60px; padding: 6px 2px; font-size: 15.5px; color: var(--ink) }
-.bq-hours b { display: block; font-size: 15px; color: var(--gold-text) }
-.bq-days button:hover, .bq-hours button:hover { border-color: var(--ink) }
-.bq-days [aria-pressed="true"], .bq-hours [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff }
-.bq-days [aria-pressed="true"] b { color: #fff }
-.bq-hours [aria-pressed="true"] b { color: var(--gold-l) }
-.bq-days button:active, .bq-hours button:active { transform: scale(0.98) }
+/* The step itself comes in from the side it lives on */
+.bq-stage { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 366px }
+.bq-stage[data-move] { animation: bqIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) }
+.bq-stage[data-move="on"] { --from: 28px }
+.bq-stage[data-move="back"] { --from: -28px }
+[dir="rtl"] .bq-stage[data-move="on"] { --from: -28px }
+[dir="rtl"] .bq-stage[data-move="back"] { --from: 28px }
+@keyframes bqIn { from { opacity: 0; transform: translateX(var(--from)) } }
+@media (prefers-reduced-motion: reduce) { .bq-stage[data-move] { --from: 0px !important; animation-duration: 0.15s } }
 
+.bq-top { display: flex; justify-content: space-between; align-items: center; gap: 10px }
+.bq-q { display: flex; align-items: center; gap: 12px; min-height: 44px }
+.bq-q h3 { margin: 0; font: 700 20px/1.3 var(--font-body); color: var(--ink); outline: none }
+.bq-q h3 span { display: block; font-size: 15px; font-weight: 400; color: var(--g2) }
+.bq-nav { display: flex; gap: 6px }
+.bq-arrow { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--field); border-radius: 12px; background: #fff; color: var(--ink); cursor: pointer }
+.bq-arrow:disabled { opacity: 0.35; cursor: default }
+[dir="rtl"] .bq-arrow svg { transform: scaleX(-1) }
+
+.bq-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+.bq-days button, .bq-hours button { border: 1px solid var(--field); border-radius: 14px; background: #fff; color: var(--g1); font: 400 14px/1.25 var(--font-body); cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.1s }
+.bq-days button { height: 82px; padding: 0 }
+.bq-days b { display: block; font-size: 24px; line-height: 1.2; color: var(--ink) }
+.bq-lens { display: flex; flex-direction: column; gap: 18px }
+.bq-hours p { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 16px; font-weight: 600 }
+.bq-hours p b { color: var(--gold-text) }
+.bq-hours > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px }
+.bq-hours button { min-height: 56px; padding: 0 2px; font-size: 16px; color: var(--ink) }
+@media (hover: hover) { .bq-days button:hover, .bq-hours button:hover { border-color: var(--ink) } }
+.bq-days button:active, .bq-hours button:active { transform: scale(0.97) }
+.bq-days button:active, .bq-hours button:active, .bq-days [aria-pressed="true"], .bq-hours [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff }
+.bq-days button:active b, .bq-days [aria-pressed="true"] b { color: #fff }
+
+.bq-rows { padding: 2px 16px; border-radius: 16px; background: var(--bg-2) }
+.bq-rows > div { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 16px }
+.bq-rows > div + div { border-top: 1px solid var(--line) }
+.bq-rows dt { width: 52px; color: var(--g2) }
+.bq-rows dd { flex: 1; font-weight: 600 }
+.bq-rows > :last-child dd { font-size: 20px; font-weight: 700 }
+.bq-go { display: flex; flex-direction: column; gap: 10px; min-width: 0 }
 .bq .btn-gold { width: 100%; height: 58px; padding: 0 12px }
 .bq .btn-gold:disabled { background: var(--bg-3); color: var(--g2); box-shadow: none }
 .bq a.btn-dark, .bq a.btn-dark:hover { color: #fff }
-.bq-sum { font-size: 17px; font-weight: 600 }
 .bq-note { font-size: 14px; line-height: 1.5; color: var(--g2) }
-.bq-link { min-height: 32px; padding: 0; border: 0; background: none; color: var(--ink); font: 600 inherit var(--font-body); font-size: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px }
+.bq-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 600 inherit var(--font-body); font-size: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px }
+.bq-note .bq-link { min-height: 32px }
+.bq-done { min-height: 0 }
 .bq-recap { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--bg-2); font-size: 16px }
 .bq-recap b { display: block }
-.bq-recap .bq-link { min-height: 44px }
 .bq-wait, .bq-none { padding: 14px; border-radius: 14px; background: var(--bg-2); font-size: 15px; line-height: 1.5 }
 .bq-wait a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
 
-/* The room page has room for days and hours side by side. */
+/* The room page is wide: more days in a row, the lengths side by side, the summary next to the payment. */
 @container (min-width: 760px) {
-  .bq-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 56px; align-items: start }
-  .bq-wait, .bq-none { grid-column: 1 / -1 }
-  .bq-details { max-width: 520px }
-  .bq-days { gap: 10px }
-  .bq-days button { height: 78px }
+  .bq-stage { min-height: 300px }
+  .bq-days { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px }
+  .bq-days button { height: 96px }
+  .bq-lens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px }
+  .bq-hours > div { grid-template-columns: 1fr }
+  .bq-last { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 16px 56px; align-items: start }
+  .bq-last > .bq-q { grid-column: 1 / -1 }
+  .bq-done { max-width: 520px }
 }
 @media (min-width: 900px) { .bk { padding: 32px } }
