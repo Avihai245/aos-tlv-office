@@ -10,6 +10,12 @@ export function freeByDay(slots: Slot[]) {
   return m;
 }
 
+/** Starts every half hour overlap each other: keeps those that can really follow one another, with the 15 minutes between meetings. */
+const apart = (slots: Slot[]) => {
+  let last: Slot | undefined;
+  return slots.filter((s) => (!last || s.day !== last.day || s.start >= last.end + 0.25) && !!(last = s));
+};
+
 export function nextFree(slots: Slot[]) {
   const f = freeSlots(slots)[0];
   return f ? { day: f.day, start: f.start, end: f.end } : null;
@@ -34,7 +40,7 @@ export function heroDates(slots: Slot[], t: Dict, lang: Lang, hrefOf: (day: stri
   const out: { href: string; dow: string; day: string; sub: string; aria: string }[] = [];
   for (const [day, list] of freeByDay(slots)) {
     if (out.length >= max) break;
-    const n = list.length;
+    const n = apart(list).length;
     out.push({
       href: hrefOf(day),
       dow: day === today ? t.today : day === addDays(today, 1) ? t.tomorrow : fmtDow(day, lang),
@@ -47,7 +53,7 @@ export function heroDates(slots: Slot[], t: Dict, lang: Lang, hrefOf: (day: stri
 }
 
 export function nextSlotLinks(slots: Slot[], t: Dict, lang: Lang, hrefOf: (s: Slot) => string, max = 4) {
-  return freeSlots(slots)
+  return apart(freeSlots(slots))
     .slice(0, max)
     .map((s) => ({
       href: hrefOf(s),

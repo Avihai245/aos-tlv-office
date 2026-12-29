@@ -28,8 +28,8 @@ export function docItems(kind: DocKind, lang: Lang, settings: Settings): { h: st
     items[0] = {
       hHe: "חבילות הזמנה",
       hEn: "Booking packages",
-      pHe: "הזמנת חדר הישיבות נעשית בחבילות: 3 שעות (09–12, 12–15 או 15–18), חצי יום של 5 שעות (09–14 או 13–18) או יום מלא (09:00–18:00), לפי הזמינות המוצגת ביומן החדר.",
-      pEn: "The meeting room is booked in packages: 3 hours (09–12, 12–15 or 15–18), a 5-hour half day (09–14 or 13–18) or a full day (09:00–18:00), as shown on the room calendar.",
+      pHe: "הזמנת חדר הישיבות נעשית בחבילות: 3 שעות או חצי יום של 5 שעות, עם שעת התחלה לבחירתכם בכל חצי שעה, או יום מלא (09:00–18:00), לפי הזמינות המוצגת באתר. בין פגישה לפגישה נשמרות 15 דקות להכנת החדר.",
+      pEn: "The meeting room is booked in packages: 3 hours or a 5-hour half day, starting on any half hour you choose, or a full day (09:00–18:00), as shown on the site. 15 minutes are kept between meetings to prepare the room.",
     };
   } else {
     const set = kind === "privacy" ? docs.privacy : docs.a11y;

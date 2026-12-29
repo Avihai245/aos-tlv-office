@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { hm, money } from "@/lib/format";
+import { hm, money, range } from "@/lib/format";
 import { fetchQuote } from "@/lib/slots";
 import { Notice, useRpc } from "./use-rpc";
 
 export type PkgOption = { id: string; name: string; hours: number; starts: number[] };
 
-/** Manual booking and time blocks for a free slot chosen in the calendar. */
+/** Manual booking and time blocks inside a free window chosen in the calendar. */
 export function SlotPanel({
   roomId,
   date,
@@ -28,20 +28,27 @@ export function SlotPanel({
   closeHref: string;
 }) {
   const { call, supabase, busy, err, msg, router } = useRpc();
-  const options = packages.filter((p) => p.starts.includes(start));
-  const [pkg, setPkg] = useState(options.find((p) => p.hours === end - start)?.id ?? options[0]?.id ?? "p3");
+  const startsOf = (p: PkgOption) => p.starts.filter((s) => s >= start && s + p.hours <= end);
+  const options = packages.filter((p) => startsOf(p).length > 0);
+  const [pkg, setPkg] = useState(options[0]?.id ?? "p3");
   const chosen = options.find((p) => p.id === pkg);
   const hours = chosen?.hours ?? 3;
+  const starts = chosen ? startsOf(chosen) : [];
+  const [at, setAt] = useState(start);
+  const from = starts.includes(at) ? at : starts[0] ?? start;
+  // A block can cover any part of the window.
+  const marks = Array.from({ length: Math.round((end - start) * 2) + 1 }, (_, i) => start + i / 2);
+  const [part, setPart] = useState({ from: start, to: end });
   // What the booking will really be recorded at: the package, special dates, discounts and VAT, as the database computes them.
-  const [quote, setQuote] = useState<{ hours: number; total: number } | null>(null);
+  const [quote, setQuote] = useState<{ from: number; hours: number; total: number } | null>(null);
   useEffect(() => {
     let on = true;
-    void fetchQuote(supabase, roomId, date, start, start + hours).then((q) => on && setQuote(q && { hours, total: q.total }));
+    void fetchQuote(supabase, roomId, date, from, from + hours).then((q) => on && setQuote(q && { from, hours, total: q.total }));
     return () => {
       on = false;
     };
-  }, [supabase, roomId, date, start, hours]);
-  const price = quote?.hours === hours ? quote.total : 0;
+  }, [supabase, roomId, date, from, hours]);
+  const price = quote?.hours === hours && quote.from === from ? quote.total : 0;
   const [f, setF] = useState({ name: "", email: "", phone: "", note: "", paid: false, reason: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((s) => ({ ...s, [k]: k === "paid" ? e.target.checked : e.target.value }));
   const close = () => router.push(closeHref, { scroll: false });
@@ -56,7 +63,7 @@ export function SlotPanel({
           e.preventDefault();
           void call(
             "admin_create_booking",
-            { p_room: roomId, p_date: date, p_start: start, p_end: start + hours, p_name: f.name, p_email: f.email, p_phone: f.phone, p_paid: f.paid, p_note: f.note },
+            { p_room: roomId, p_date: date, p_start: from, p_end: from + hours, p_name: f.name, p_email: f.email, p_phone: f.phone, p_paid: f.paid, p_note: f.note },
             "ההזמנה נוצרה",
             close,
           );
@@ -69,7 +76,19 @@ export function SlotPanel({
             <select id="mf-pkg" className="in" value={pkg} onChange={(e) => setPkg(e.target.value)}>
               {options.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} · {hm(start)}–{hm(start + p.hours)}
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {starts.length > 0 && (
+          <div className="fld">
+            <label htmlFor="mf-at">שעות</label>
+            <select id="mf-at" className="in" value={from} onChange={(e) => setAt(Number(e.target.value))}>
+              {starts.map((s) => (
+                <option key={s} value={s}>
+                  {range(s, s + hours)}
                 </option>
               ))}
             </select>
@@ -106,9 +125,23 @@ export function SlotPanel({
           <label htmlFor="mf-reason">סיבה (פנימי)</label>
           <input id="mf-reason" className="in" value={f.reason} onChange={set("reason")} />
         </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <div className="fld" style={{ flex: 1 }}>
+            <label htmlFor="mf-from">משעה</label>
+            <select id="mf-from" className="in" value={part.from} onChange={(e) => setPart({ from: Number(e.target.value), to: Math.max(part.to, Number(e.target.value) + 0.5) })}>
+              {marks.slice(0, -1).map((h) => <option key={h} value={h}>{hm(h)}</option>)}
+            </select>
+          </div>
+          <div className="fld" style={{ flex: 1 }}>
+            <label htmlFor="mf-to">עד שעה</label>
+            <select id="mf-to" className="in" value={part.to} onChange={(e) => setPart((x) => ({ ...x, to: Number(e.target.value) }))}>
+              {marks.filter((h) => h > part.from).map((h) => <option key={h} value={h}>{hm(h)}</option>)}
+            </select>
+          </div>
+        </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="btn b-s" disabled={busy} onClick={() => void call("admin_add_block", { p_room: roomId, p_date: date, p_start: start, p_end: end, p_reason: f.reason }, "הבלוק נחסם", close)}>
-            חסימת הבלוק
+          <button type="button" className="btn b-s" disabled={busy} onClick={() => void call("admin_add_block", { p_room: roomId, p_date: date, p_start: part.from, p_end: part.to, p_reason: f.reason }, "השעות נחסמו", close)}>
+            חסימת השעות
           </button>
           <button type="button" className="btn b-s" disabled={busy} onClick={() => void call("admin_add_block", { p_room: roomId, p_date: date, p_start: dayOpen, p_end: dayClose, p_reason: f.reason }, "היום נחסם", close)}>
             חסימת כל היום בחדר

@@ -39,15 +39,21 @@
 .bq-days button, .bq-hours button { border: 1px solid var(--field); border-radius: 14px; background: #fff; color: var(--g1); font: 400 14px/1.25 var(--font-body); cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.1s }
 .bq-days button { height: 82px; padding: 0 }
 .bq-days b { display: block; font-size: 24px; line-height: 1.2; color: var(--ink) }
-.bq-lens { display: flex; flex-direction: column; gap: 18px }
-.bq-hours p { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 16px; font-weight: 600 }
-.bq-hours p b { color: var(--gold-text) }
-.bq-hours > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px }
-.bq-hours button { min-height: 56px; padding: 0 2px; font-size: 16px; color: var(--ink) }
+/* Length: one control with three parts. Start times: like the days. */
+.bq-lens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: var(--bg-2) }
+.bq-lens button { min-height: 56px; padding: 0 2px; border: 0; border-radius: 12px; background: none; color: var(--g1); font: 600 16px/1.3 var(--font-body); cursor: pointer; transition: background 0.2s, box-shadow 0.2s }
+.bq-lens b { display: block; font-size: 15px; font-weight: 600; color: var(--gold-text) }
+.bq-lens [aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 6px rgba(17, 18, 20, 0.16) }
+.bq-lens button:disabled { color: var(--g2); cursor: default }
+.bq-lens button:disabled b { color: var(--g2); font-weight: 400 }
+.bq-hours p { margin-bottom: 8px; font-size: 16px; font-weight: 600 }
+.bq-hours > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+.bq-hours button { min-height: 56px; padding: 0 }
+.bq-hours b { display: block; font-size: 17px; color: var(--ink) }
 @media (hover: hover) { .bq-days button:hover, .bq-hours button:hover { border-color: var(--ink) } }
 .bq-days button:active, .bq-hours button:active { transform: scale(0.97) }
 .bq-days button:active, .bq-hours button:active, .bq-days [aria-pressed="true"], .bq-hours [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff }
-.bq-days button:active b, .bq-days [aria-pressed="true"] b { color: #fff }
+.bq-days button:active b, .bq-days [aria-pressed="true"] b, .bq-hours button:active b, .bq-hours [aria-pressed="true"] b { color: #fff }
 
 .bq-rows { padding: 2px 16px; border-radius: 16px; background: var(--bg-2) }
 .bq-rows > div { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 16px }
@@ -68,13 +74,13 @@
 .bq-wait, .bq-none { padding: 14px; border-radius: 14px; background: var(--bg-2); font-size: 15px; line-height: 1.5 }
 .bq-wait a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
 
-/* The room page is wide: more days in a row, the lengths side by side, the summary next to the payment. */
+/* The room page is wide: more days in a row, the summary next to the payment. */
 @container (min-width: 760px) {
   .bq-stage { min-height: 300px }
   .bq-days { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px }
   .bq-days button { height: 96px }
-  .bq-lens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px }
-  .bq-hours > div { grid-template-columns: 1fr }
+  .bq-lens { width: 100%; max-width: 520px; box-sizing: border-box }
+  .bq-hours > div { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 12px }
   .bq-last { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 16px 56px; align-items: start }
   .bq-last > .bq-q { grid-column: 1 / -1 }
   .bq-done { max-width: 520px }
