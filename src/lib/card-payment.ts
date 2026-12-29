@@ -2,15 +2,22 @@ import { useEffect, useState } from "react";
 import type { Lang } from "@/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { bookingPath } from "@/lib/urls";
+import { hasSession } from "@/lib/viewer-client";
 
 const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/cardcom`;
 const headers = { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! };
+
+/** Says who is asking when someone is signed in: an administrator can make a trial payment before it is on for customers. */
+async function ask() {
+  const token = hasSession() ? (await createClient().auth.getSession()).data.session?.access_token : null;
+  return fetch(url, { headers: token ? { ...headers, Authorization: `Bearer ${token}` } : headers, signal: AbortSignal.timeout(4000) });
+}
 
 let known: Promise<boolean> | null = null;
 
 /** Whether customers can pay by card on the site right now. If it cannot be asked the answer is no, and a booking request is sent as before. */
 export function cardPaymentOn(): Promise<boolean> {
-  known ??= fetch(url, { headers, signal: AbortSignal.timeout(4000) })
+  known ??= ask()
     .then(async (r) => (await r.json()).ready === true)
     .catch(() => {
       known = null;

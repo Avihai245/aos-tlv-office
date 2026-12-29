@@ -1,5 +1,6 @@
 // Card payment for a meeting-room booking, on Cardcom's hosted page (API v11, LowProfile). Card details never pass through the site.
-//   GET                                     -> { ready }        whether card payment is on, so the site offers it only when it works
+//   GET                                     -> { ready }        whether card payment is on, so the site offers it only when it works.
+//                                                            While it is off, a signed-in administrator still gets true and can make a 5 ILS trial payment
 //   POST { action: "start", booking, lang } -> { url } | { state: "paid" } | { err }   opens a payment page for the signed-in customer's booking
 //   POST { action: "check", booking }       -> { state: "paid" | "problem" | "open" }  asks Cardcom, when the customer comes back
 //   any method, ?deal=<id>                  Cardcom's webhook. Anything but 200 makes Cardcom call again (7 times over about a day).
@@ -183,11 +184,12 @@ Deno.serve(async (req) => {
       return state === "pending" ? json({ state }, 503) : json({ state });
     }
 
-    const ready = TERMINAL > 0 && !!API_NAME && (await rpc("card_payment_on")) === true;
-    if (req.method === "GET") return json({ ready });
+    const ready = async (user: string | null) => TERMINAL > 0 && !!API_NAME && (await rpc("card_payment_on", { p_user: user })) === true;
+    const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (req.method === "GET") return json({ ready: (await ready(null)) || (!!token && (await ready((await db.auth.getUser(token)).data.user?.id ?? null))) });
     if (req.method !== "POST") return json({ err: "gen" }, 405);
 
-    const { data: u } = await db.auth.getUser((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""));
+    const { data: u } = await db.auth.getUser(token);
     if (!u?.user) return json({ err: "auth" }, 401);
     const b = (await req.json().catch(() => null)) as { action?: string; booking?: string; lang?: string } | null;
     const booking = String(b?.booking ?? "");
@@ -203,7 +205,7 @@ Deno.serve(async (req) => {
       }
       return json({ state });
     }
-    if (b?.action === "start") return ready ? await start(booking, u.user.id, b.lang === "en" ? "en" : "he") : json({ err: "off" }, 503);
+    if (b?.action === "start") return (await ready(u.user.id)) ? await start(booking, u.user.id, b.lang === "en" ? "en" : "he") : json({ err: "off" }, 503);
     return json({ err: "gen" }, 400);
   } catch (e) {
     console.error(String(e));

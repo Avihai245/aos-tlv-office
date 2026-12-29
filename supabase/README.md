@@ -60,7 +60,9 @@ Card details never pass through the site. While it is off, the site sends bookin
 - **Webhook:** Cardcom posts JSON from 82.80.227.17/29 and 82.80.222.124/29. The body is not used and the addresses are not checked, because every result is asked for again with `GetLpResult`.
 - **Turn on:** Edge Functions → Secrets: `CARDCOM_TERMINAL`, `CARDCOM_API_NAME`, and `CARDCOM_DOCUMENT=TaxInvoiceAndReceipt` if Cardcom should issue the invoice (needs its Documents module).
   Then `update private.switches set is_on = true where name = 'card_payment'`. Setting it back to `false` stops new payments; one already under way is still recorded.
-- **Try it first** with a Cardcom test company: its terminal and API name in the same secrets. `SITE_URL` changes where customers return to.
+- **Try it first:** once the two secrets are in and while the switch is still off, an administrator who is signed in on the site pays for a booking as a customer would.
+  Cardcom charges 5 ₪ for real, whatever the room costs, and the booking is confirmed; then refund it in Cardcom and cancel the booking. Other visitors see no change.
+  A Cardcom test company works too: its terminal and API name in the same secrets. `SITE_URL` changes where customers return to.
 - The API password is not needed and not stored.
 - Pages opened are in `private.card_deals`; Cardcom's transaction number is in `payments.ref` as `CC-<number>`.
 

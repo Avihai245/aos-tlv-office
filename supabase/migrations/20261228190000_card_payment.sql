@@ -1,6 +1,7 @@
 -- Card payment for meeting-room bookings, through Cardcom's hosted payment page. The Edge Function `cardcom` opens the page and asks Cardcom
 -- for the result; these functions keep the books. Only the service role may call them.
 -- Off until the switch is turned on:  update private.switches set is_on = true where name = 'card_payment';
+-- While it is off, only an administrator can pay, and always 5 ILS: a real trial payment before customers see the option.
 insert into private.switches (name) values ('card_payment') on conflict do nothing;
 
 -- One row per payment page opened. The id goes to Cardcom as ReturnValue and comes back with the result.
@@ -17,9 +18,11 @@ create table if not exists private.card_deals (
 create index if not exists card_deals_booking on private.card_deals (booking_id);
 revoke all on private.card_deals from public, anon, authenticated;
 
-create or replace function public.card_payment_on() returns boolean
+-- On for everyone, or a trial for this administrator.
+create or replace function public.card_payment_on(p_user uuid default null) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select is_on from private.switches where name = 'card_payment'), false) $$;
+  select coalesce((select is_on from private.switches where name = 'card_payment'), false)
+      or exists (select 1 from public.profiles where id = p_user and role = 'admin') $$;
 
 -- The customer's booking and its payment pages that may have been paid without us hearing about it yet.
 create or replace function public.card_booking(p_booking uuid, p_user uuid) returns jsonb
@@ -35,12 +38,17 @@ create or replace function public.card_deal_open(p_booking uuid, p_user uuid) re
 language plpgsql security definer set search_path = '' as $$
 declare v_b public.bookings; v_deal uuid;
 begin
+  if not public.card_payment_on(p_user) then return jsonb_build_object('err', 'off'); end if;
   perform private.sweep_expired();
   select * into v_b from public.bookings where id = p_booking and user_id = p_user for update;
   if not found then return jsonb_build_object('err', 'nf'); end if;
   if v_b.status not in ('hold', 'pending_payment') or v_b.starts_at <= now() then return jsonb_build_object('err', 'expired'); end if;
   if not (v_b.total > 0) then return jsonb_build_object('err', 'price'); end if;
   if (select count(*) from private.card_deals where booking_id = v_b.id) >= 6 then return jsonb_build_object('err', 'locked'); end if;
+  if not public.card_payment_on() then
+    v_b.total := 5; -- an administrator's trial
+    update public.bookings set total = v_b.total where id = v_b.id;
+  end if;
   update public.bookings set expires_at = greatest(expires_at, now() + interval '25 minutes') where id = v_b.id;
   insert into private.card_deals (booking_id, amount) values (v_b.id, v_b.total) returning id into v_deal;
   return jsonb_build_object('deal', v_deal, 'amount', v_b.total, 'ref', v_b.ref, 'name', v_b.name, 'email', v_b.email, 'phone', v_b.phone, 'company', v_b.company,
@@ -99,7 +107,7 @@ begin
     'start', to_char(v_b.starts_at at time zone 'Asia/Jerusalem', 'HH24:MI'), 'end', to_char(v_b.ends_at at time zone 'Asia/Jerusalem', 'HH24:MI')));
 end $$;
 
-revoke all on function public.card_payment_on(), public.card_booking(uuid, uuid), public.card_deal_open(uuid, uuid), public.card_deal_link(uuid, text),
+revoke all on function public.card_payment_on(uuid), public.card_booking(uuid, uuid), public.card_deal_open(uuid, uuid), public.card_deal_link(uuid, text),
   public.card_deal(uuid), public.card_deal_settle(uuid, text, numeric) from public, anon, authenticated;
-grant execute on function public.card_payment_on(), public.card_booking(uuid, uuid), public.card_deal_open(uuid, uuid), public.card_deal_link(uuid, text),
+grant execute on function public.card_payment_on(uuid), public.card_booking(uuid, uuid), public.card_deal_open(uuid, uuid), public.card_deal_link(uuid, text),
   public.card_deal(uuid), public.card_deal_settle(uuid, text, numeric) to service_role;
