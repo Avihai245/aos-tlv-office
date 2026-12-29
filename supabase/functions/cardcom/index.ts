@@ -42,6 +42,20 @@ async function cardcom(path: string, body: Record<string, unknown>) {
   return await r.json();
 }
 
+/** Closes a payment page that was opened before, so it cannot be paid next to a new one. If it fails we go on: a second payment is still caught and marked for a refund. */
+async function revoke(deal: string) {
+  const d = await rpc("card_deal", { p_deal: deal });
+  if (!d?.low_profile_id || d.state !== "open") return;
+  const q = new URLSearchParams({ terminalnumber: String(TERMINAL), username: API_NAME, LPDCode: d.low_profile_id });
+  try {
+    const r = await fetch(`${new URL(API).origin}/Interface/RevokeLowProfileDeal.aspx?${q}`, { signal: AbortSignal.timeout(8_000) });
+    // The answer's format is not documented, so it is only logged.
+    console.log("revoke", deal, r.status, (await r.text()).slice(0, 200));
+  } catch (e) {
+    console.error("revoke", deal, (e as Error).name);
+  }
+}
+
 type Booking = { ref: string; name: string; email: string; phone: string; company: string; amount: number; date: string; start: string; end: string };
 type State = "paid" | "problem" | "open" | "pending";
 
@@ -72,7 +86,12 @@ async function start(booking: string, user: string, lang: "he" | "en") {
   // A page opened before may have been paid already, for example in another tab: ask before opening one more, so nobody pays twice.
   const known = await rpc("card_booking", { p_booking: booking, p_user: user });
   if (!known) return json({ err: "nf" }, 404);
-  for (const id of known.open) if ((await settle(id)) === "paid") return json({ state: "paid", ref: known.ref });
+  // Asked again after closing the page, in case the payment went through in between.
+  for (const id of known.open) {
+    if ((await settle(id)) === "paid") return json({ state: "paid", ref: known.ref });
+    await revoke(id);
+    if ((await settle(id)) === "paid") return json({ state: "paid", ref: known.ref });
+  }
   if (known.pay === "paid") return json({ state: "paid", ref: known.ref });
 
   const d = await rpc("card_deal_open", { p_booking: booking, p_user: user });
@@ -146,7 +165,7 @@ async function notify(state: State, b: Booking, tran: string) {
   const who: [string, string][] = [["שם", b.name], ["טלפון", b.phone], ["אימייל", b.email], ["חברה", b.company], ["עסקה בקארדקום", tran]];
   const admin: [string, string] = ["פתיחה במערכת הניהול", `${SITE}/admin/bookings`];
   if (state === "problem") {
-    await send(OFFICE, "תשלום שצריך לזכות", [...when, ...who], "הלקוח חויב, אבל אי אפשר היה לאשר את ההזמנה: המועד כבר לא פנוי, ההזמנה בוטלה או ששולמה פעמיים. יש לזכות את העסקה בקארדקום.", admin);
+    await send(OFFICE, "תשלום שצריך לזכות", [...when, ...who], `הלקוח חויב, אבל אי אפשר היה לאשר את ההזמנה: המועד כבר לא פנוי, ההזמנה בוטלה או ששולמה פעמיים. יש לזכות את העסקה בקארדקום במלואה${DOCUMENT ? ", כולל חשבונית זיכוי" : ""}.`, admin);
     return;
   }
   await send(OFFICE, "הזמנה חדשה ששולמה", [...when, ...who], "ההזמנה שולמה ואושרה. לא נדרשת פעולה.", admin);

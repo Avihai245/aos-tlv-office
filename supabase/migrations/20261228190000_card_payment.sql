@@ -29,7 +29,8 @@ language sql stable security definer set search_path = '' as $$
                        where d.booking_id = b.id and d.state = 'open' and d.low_profile_id is not null and d.created_at > now() - interval '2 days'), '[]'::jsonb))
     from public.bookings b where b.id = p_booking and b.user_id = p_user $$;
 
--- Starts a payment: checks that the booking can still be paid and keeps its time for at least 20 more minutes, so it is not lost while paying.
+-- Starts a payment: checks that the booking can still be paid and keeps its time for at least 25 more minutes, so it is not lost while paying:
+-- Cardcom's page closes 20 minutes after it is opened (their default), and a payment begun at the last moment needs a little longer.
 create or replace function public.card_deal_open(p_booking uuid, p_user uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_b public.bookings; v_deal uuid;
@@ -40,7 +41,7 @@ begin
   if v_b.status not in ('hold', 'pending_payment') or v_b.starts_at <= now() then return jsonb_build_object('err', 'expired'); end if;
   if not (v_b.total > 0) then return jsonb_build_object('err', 'price'); end if;
   if (select count(*) from private.card_deals where booking_id = v_b.id) >= 6 then return jsonb_build_object('err', 'locked'); end if;
-  update public.bookings set expires_at = greatest(expires_at, now() + interval '20 minutes') where id = v_b.id;
+  update public.bookings set expires_at = greatest(expires_at, now() + interval '25 minutes') where id = v_b.id;
   insert into private.card_deals (booking_id, amount) values (v_b.id, v_b.total) returning id into v_deal;
   return jsonb_build_object('deal', v_deal, 'amount', v_b.total, 'ref', v_b.ref, 'name', v_b.name, 'email', v_b.email, 'phone', v_b.phone, 'company', v_b.company,
     'date', to_char(v_b.starts_at at time zone 'Asia/Jerusalem', 'DD.MM.YYYY'),
