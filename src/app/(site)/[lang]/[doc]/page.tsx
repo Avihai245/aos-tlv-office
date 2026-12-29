@@ -13,9 +13,8 @@ const titleOf = (kind: DocKind, lang: Lang) => {
   return kind === "privacy" ? t.privacy : kind === "terms" ? t.terms : t.a11yStmt;
 };
 
-export function generateStaticParams() {
-  return KINDS.flatMap((doc) => (["he", "en"] as const).map((lang) => ({ lang, doc })));
-}
+// Rendered from the current settings rather than at build time; the CDN keeps the result (see next.config.ts).
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/[doc]">): Promise<Metadata> {
   const { lang, doc } = await params;

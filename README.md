@@ -21,7 +21,8 @@ npm run build && npm start      # production
 | `src/app/admin/` | the back office (its own root layout); the layout shows a sign-in screen unless the user is an admin |
 | `src/components/admin/` | back-office client components; they call the database functions and refresh the page |
 | `src/app/auth/callback/` | landing for Google sign-in and email links (sign-up confirmation, password reset) |
-| `src/lib/data.ts` | server reads: site catalogue (`getSite`) and the signed-in user (`getViewer`) |
+| `src/lib/data.ts` | server reads: site catalogue (`getSite`) and the signed-in user (`getViewer`, only on account, booking, membership and admin) |
+| `src/lib/viewer-client.ts` | the signed-in user on the public pages, read in the browser: their HTML is shared by all visitors through the CDN (`next.config.ts`), so it must never depend on who is asking |
 | `src/lib/slots.ts` | availability and quotes, computed by the database (`get_day_slots`, `quote_booking`) |
 | `src/components/booking-widget.tsx` | date → time → summary → sign-in → hold → request, all through RPCs |
 | `src/i18n/` | `he.json`/`en.json` (strings from the design), `extra.ts` (production-only strings), `docs.json` (privacy, terms, accessibility) |
@@ -38,8 +39,8 @@ customers, room editor (details, hours, prices and rules, photos), offices and t
 
 ## Not built yet
 
-Tenant area, invoices and saved cards in the account, landing pages and their marketing stats, realtime updates, payment and email providers.
-The booking flow ends in a request that staff confirm by hand (`confirm_unpaid` / `record_payment`).
+Tenant area, invoices and saved cards in the account, landing pages and their marketing stats, realtime updates.
+The booking flow ends in card payment through Cardcom once that is switched on (see Card payment in [supabase/README.md](supabase/README.md)); until then it ends in a request that staff confirm by hand (`confirm_unpaid` / `record_payment`).
 
 ## Deploy on AWS Amplify
 
@@ -66,7 +67,7 @@ In Supabase → Authentication → URL Configuration, set the Site URL and add `
   Frank Ruhl Libre 400 Latin for the logo. A new weight costs a font file on every page, so check Lighthouse before adding one.
 - **Speed:** the hero photo ships as pre-sized AVIF/WebP in `public/uploads/hero-*`; the hero video loads only after the page is idle and never on data-saver or reduced-motion;
   the public catalogue and anonymous availability are shared between requests for 60 s and 15 s (`src/lib/data.ts`, `src/lib/slots-server.ts`; the back office clears them after saving);
-  Google Maps loads on click; below-the-fold sections use `content-visibility`; static photos are cached for a month (`next.config.ts`).
+  Google Maps loads on click; below-the-fold sections use `content-visibility`; static photos and videos are cached for a month (`customHttp.yml`).
 - **SEO:** per-page title, description, canonical and hreflang (he, en, x-default) from `src/lib/seo.ts`; structured data from `src/lib/schema.ts`
   (LocalBusiness, WebSite, Product with offers for the room and each office, FAQPage, BreadcrumbList, ItemList); `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`; account, booking and admin pages are `noindex`.
 - **GEO:** `/llms.txt` is generated from the database (prices, hours, rules, FAQ in both languages); the FAQ answers carry concrete numbers; `robots.txt` explicitly allows search and answer-engine crawlers.

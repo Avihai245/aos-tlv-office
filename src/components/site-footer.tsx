@@ -2,16 +2,17 @@ import Link from "next/link";
 import type { Dict, Lang } from "@/i18n";
 import { tr } from "@/i18n";
 import { contactLinks, siteText } from "@/lib/contact";
-import type { SiteContent, Viewer } from "@/lib/types";
+import type { SiteContent } from "@/lib/types";
+import { AccountLabel } from "./account-label";
 import { LangToggle } from "./header-client";
 import { navItems } from "./site-header";
 
-export function SiteFooter({ lang, t, c, viewer, bookHref }: { lang: Lang; t: Dict; c: SiteContent; viewer: Viewer | null; bookHref: string }) {
+export function SiteFooter({ lang, t, c, bookHref }: { lang: Lang; t: Dict; c: SiteContent; bookHref: string }) {
   const s = siteText(c, lang);
   const links = contactLinks(c);
   const nav1 = navItems(lang, t, bookHref);
   // Two groups of links: the pages of the site (with the account) and the information pages.
-  const site = [...nav1, { label: viewer ? t.myAcc : t.signInL, href: `/${lang}/account` }];
+  const site = [...nav1, { label: <AccountLabel key="acc" out={t.signInL} mine={t.myAcc} />, href: `/${lang}/account` }];
   const info = [
     { label: t.nFaq, href: `/${lang}#faq` },
     { label: t.privacy, href: `/${lang}/privacy` },
@@ -50,7 +51,7 @@ export function SiteFooter({ lang, t, c, viewer, bookHref }: { lang: Lang; t: Di
         <div className="ftr-bot">
           <nav aria-label={t.footAria}>
             {site.map((n) => (
-              <Link key={n.label} href={n.href}>
+              <Link key={n.href} href={n.href}>
                 {n.label}
               </Link>
             ))}

@@ -204,3 +204,8 @@ textarea.in { padding: 10px 12px; resize: vertical; line-height: 1.5 }
   .adm-topnav a { min-height: 44px }
   .adm-main { padding-top: 18px }
 }
+.adm-load { display: grid; gap: 16px; padding-top: 8px }
+.adm-load i { display: block; height: 120px; border-radius: 14px; background: #e9eaec; animation: admPulse 1.2s ease-in-out infinite alternate }
+.adm-load i:first-child { height: 36px; width: min(260px, 60%) }
+@keyframes admPulse { from { opacity: 0.55 } to { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .adm-load i { animation: none } }

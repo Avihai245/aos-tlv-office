@@ -68,3 +68,6 @@ export function localParts(isoStr: string) {
   const g = (t: string) => parts.find((p) => p.type === t)!.value;
   return { date: `${g("year")}-${g("month")}-${g("day")}`, hour: Number(g("hour")) + Number(g("minute")) / 60 };
 }
+
+/** Wall clock for server pages (kept out of render bodies so the purity lint stays meaningful). */
+export const nowMs = () => Date.now();

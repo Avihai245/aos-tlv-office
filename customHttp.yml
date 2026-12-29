@@ -1,0 +1,7 @@
+# Response headers for files Amplify serves straight from its CDN. The headers() in next.config.ts only reach what the Next.js server
+# answers, so files under public/ would otherwise be cached for five seconds.
+customHeaders:
+  - pattern: '/uploads/**/*'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=2592000, stale-while-revalidate=86400'

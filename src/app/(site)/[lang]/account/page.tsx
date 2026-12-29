@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CancelBooking, SignOutButton } from "@/components/booking-actions";
 import { LoginCard } from "@/components/login-card";
 import { errText, getT, isLang, payText, statusText, tr } from "@/i18n";
-import { getSite, getViewer } from "@/lib/data";
+import { getSite, getUid, getViewer } from "@/lib/data";
 import { fmtDow, fmtMon, fmtShort, localParts, money, range } from "@/lib/format";
 import { bookingPath, roomPath } from "@/lib/urls";
 import { getMyBookings } from "@/lib/bookings";
@@ -19,9 +19,10 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
   if (!isLang(lang)) notFound();
   const sp = await searchParams;
   const t = getT(lang);
-  const [site, viewer] = await Promise.all([getSite(), getViewer()]);
+  // The bookings are asked for together with the profile, which saves a round trip to the database.
+  const [site, viewer, bookings] = await Promise.all([getSite(), getViewer(), getUid().then((uid) => (uid ? getMyBookings(uid) : null))]);
 
-  if (!viewer) {
+  if (!viewer || !bookings) {
     return (
       <section aria-labelledby="acc-h" style={{ animation: "aosFade .3s both" }}>
         <div className="login-grid">
@@ -41,7 +42,7 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
   }
 
   const tab = sp.tab === "past" ? "past" : "up";
-  const { now, up, past } = await getMyBookings(viewer.id);
+  const { now, up, past } = bookings;
   const cancelHours = site.settings.cancelHours;
   const roomName = (id: string) => {
     const r = site.rooms.find((x) => x.id === id);

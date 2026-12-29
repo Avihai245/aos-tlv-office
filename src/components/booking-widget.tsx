@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
+import { payByCard, useCardPayment } from "@/lib/card-payment";
 import { x } from "@/i18n/extra";
 import { addDays, dowOf, fmtLong, fmtMonth, fmtShort, hm, keyOf, money, pad, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import { fetchQuote, fetchSlots } from "@/lib/slots";
+import { liveSlots } from "@/lib/slots-client";
 import { getUtm, track } from "@/lib/track";
 import { bookingPath } from "@/lib/urls";
 import { createClient } from "@/lib/supabase/client";
 import type { Pkg, Quote, Slot } from "@/lib/types";
+import { refreshViewer, useViewer } from "@/lib/viewer-client";
 import { AuthPanel } from "./auth-panel";
 
 export type WidgetRoom = {
@@ -30,7 +33,6 @@ export type WidgetCfg = {
   taxPct: number;
   memberDiscount: number;
 };
-export type WidgetViewer = { id: string; name: string; email: string; phone: string; isMember: boolean } | null;
 
 type Phase = null | "auth" | "phone" | "pay" | "dead";
 const NONE: Slot[] = [];
@@ -53,7 +55,7 @@ export function BookingWidget({
   room,
   packages,
   cfg,
-  viewer,
+  today: renderedDay,
   initial,
   initialSlots,
   roomHref,
@@ -63,7 +65,8 @@ export function BookingWidget({
   room: WidgetRoom;
   packages: Pkg[];
   cfg: WidgetCfg;
-  viewer: WidgetViewer;
+  /** the day the page was rendered on */
+  today: string;
   initial: { date: string | null; start: number | null; pkg: string | null };
   initialSlots: Record<string, Slot[]>;
   roomHref: string;
@@ -73,7 +76,9 @@ export function BookingWidget({
   const supabase = useMemo(() => createClient(), []);
   const arrow = he ? "←" : "→";
   const prevArrow = he ? "→" : "←";
-  const today = todayKey();
+  const { viewer, ready } = useViewer();
+  const cardOn = useCardPayment();
+  const [today, setToday] = useState(renderedDay);
   const maxK = addDays(today, cfg.windowDays);
 
   const [slotsBy, setSlotsBy] = useState<Record<string, Slot[]>>(initialSlots);
@@ -88,7 +93,8 @@ export function BookingWidget({
   const [hold, setHold] = useState<{ id: string; expires: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [coErr, setCoErr] = useState("");
-  const [phone, setPhone] = useState(viewer?.phone ?? "");
+  const [typedPhone, setPhone] = useState<string | null>(null);
+  const phone = typedPhone ?? viewer?.phone ?? "";
   const [phoneErr, setPhoneErr] = useState("");
   const [quoteState, setQuoteState] = useState<{ key: string; q: Quote | null }>({ key: "", q: null });
   const [now, setNow] = useState(0);
@@ -108,6 +114,22 @@ export function BookingWidget({
   const reach = has ? 3 : selDate ? 2 : 1;
   // A link may arrive with a stale or invalid selection; show the time step until the choice is valid.
   const shownStep = step === 3 && pkg && slotsBy[pkg] && !has ? 2 : step;
+
+  // The page may have waited in the CDN, and a member sees more than it holds: read the day and the availability again.
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    const day = todayKey();
+    setToday(day);
+    for (const p of new Set(["p3", initial.pkg ?? "p3"])) {
+      void liveSlots(room.id, day, 62, p).then((list) => {
+        if (live && list) setSlotsBy((s) => ({ ...s, [p]: list }));
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [ready, viewer?.id, room.id, initial.pkg]);
 
   // Availability for a package is fetched the first time it is chosen (the server supplies the one from the URL).
   async function load(p: string) {
@@ -182,12 +204,13 @@ export function BookingWidget({
     setPhase("pay");
   }
 
-  function startCheckout() {
+  async function startCheckout() {
     track("begin_checkout", { page: "room", value: chosen?.total ?? 0, currency: "ILS" });
     setStep(4);
     setBkErr("");
-    if (!viewer) setPhase("auth");
-    else if (!phone) setPhase("phone");
+    const who = ready ? viewer : await refreshViewer();
+    if (!who) setPhase("auth");
+    else if (!(typedPhone ?? who.phone)) setPhase("phone");
     else void createHold();
   }
 
@@ -198,6 +221,7 @@ export function BookingWidget({
     setLocalUid(u.user.id);
     const { data: p } = await supabase.from("profiles").select("phone").eq("id", u.user.id).maybeSingle();
     setPhone(p?.phone ?? "");
+    void refreshViewer();
     router.refresh();
     if (!p?.phone) setPhase("phone");
     else await createHold();
@@ -227,6 +251,14 @@ export function BookingWidget({
   async function sendRequest() {
     if (!hold) return;
     setBusy(true);
+    if (cardOn) {
+      const code = await payByCard(hold.id, lang);
+      if (!code) return; // on the way to the payment page
+      setBusy(false);
+      setCoErr(errText(code, lang, cfg.cancelHours));
+      if (code === "expired" || code === "nf") setPhase("dead");
+      return;
+    }
     const { data, error } = await supabase.rpc("request_booking", { p_booking: hold.id });
     setBusy(false);
     const res = (data ?? {}) as { err?: string; booking?: { id: string; ref: string } };
@@ -584,7 +616,7 @@ export function BookingWidget({
                     <Link href={`/${lang}/terms`} className="link-u" style={{ fontSize: 15, fontWeight: 500 }}>
                       {t.fullTerms}
                     </Link>
-                    <button type="button" className="btn btn-gold" onClick={startCheckout} disabled={busy}>
+                    <button type="button" className="btn btn-gold" onClick={() => void startCheckout()} disabled={busy}>
                       {t.toReserve}
                       <span aria-hidden="true">{arrow}</span>
                     </button>
@@ -652,8 +684,9 @@ export function BookingWidget({
                     <div className="pay-box">
                       <b style={{ fontSize: 17 }}>{t.payMethods}</b>
                       <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, color: "var(--g1)" }}>
-                        <span style={{ fontWeight: 600, color: "var(--ink)" }}>{t.payOff}</span>{" "}
-                        {tr2(
+                        {cardOn === false && <span style={{ fontWeight: 600, color: "var(--ink)" }}>{t.payOff} </span>}
+                        {cardOn && tr2("התשלום מתבצע בעמוד מאובטח של קארדקום. ההזמנה מאושרת מיד לאחר התשלום.", "You pay on a secure Cardcom page. The booking is confirmed as soon as you pay.")}
+                        {cardOn === false && tr2(
                           `אפשר לשלוח בקשת הזמנה: הבלוק יישמר עבורכם ל־${cfg.requestHours} שעות וצוות AOS ייצור קשר להשלמת התשלום. ההזמנה מאושרת רק לאחר קבלת התשלום.`,
                           `Send a booking request: the block is held for ${cfg.requestHours} hours and the AOS team will contact you to complete payment. The booking is confirmed only once payment is received.`,
                         )}
@@ -668,18 +701,17 @@ export function BookingWidget({
                       <button type="button" className="link-btn" style={{ color: "var(--g1)", fontSize: 15 }} onClick={() => void cancelHold(3)}>
                         {t.cancelCo}
                       </button>
-                      <button type="button" className="btn btn-gold" onClick={() => void sendRequest()} disabled={busy}>
-                        {busy ? (
+                      <button type="button" className="btn btn-gold" onClick={() => void sendRequest()} disabled={busy || cardOn === null}>
+                        {busy || cardOn === null ? (
                           t.busyL
                         ) : (
                           <>
-                            {t.sendReq} · <span style={{ direction: "ltr", display: "inline-block" }}>{money(quote?.total ?? chosen?.total ?? 0)}</span>
+                            {cardOn ? tr2("לתשלום", "Pay") : t.sendReq} · <span style={{ direction: "ltr", display: "inline-block" }}>{money(quote?.total ?? chosen?.total ?? 0)}</span>
                           </>
                         )}
                       </button>
                     </div>
-                    {/* True while payment is offline: sending the request charges nothing. Remove once online payment goes live. */}
-                    <p style={{ margin: 0, fontSize: 14, color: "var(--g2)" }}>{tr2("לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>
+                    {cardOn === false && <p style={{ margin: 0, fontSize: 14, color: "var(--g2)" }}>{tr2("לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>}
                   </>
                 )}
 

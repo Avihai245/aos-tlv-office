@@ -3,6 +3,7 @@ import { createClient as createAnonClient, type SupabaseClient } from "@supabase
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { loadViewer } from "./viewer";
 import type { Img, Office, Pkg, Room, Settings, Site, SiteContent, Viewer } from "./types";
 
 const EMPTY_CONTENT: SiteContent = {
@@ -22,6 +23,9 @@ async function loadSite(supabase: SupabaseClient): Promise<Site> {
     supabase.from("packages").select("*").order("sort_order"),
     supabase.from("offices").select("*").eq("visible", true).neq("status", "unavailable").order("sort_order"),
   ]);
+  // A failed read must not be cached (here or by the CDN) as an empty catalogue.
+  const failed = [s, r, h, p, o].find((x) => x.error);
+  if (failed) throw new Error(`catalogue: ${failed.error?.message}`);
   const row = s.data;
   const settings: Settings = {
     content: { ...EMPTY_CONTENT, ...((row?.content as Partial<SiteContent>) ?? {}) },
@@ -89,7 +93,8 @@ export const anonClient = () =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-const cachedSite = unstable_cache(async () => loadSite(anonClient()), ["site-v2"], { revalidate: 60, tags: ["site"] });
+// One more try before giving up: a page that fails to render could be kept by the CDN for a minute.
+const cachedSite = unstable_cache(async () => loadSite(anonClient()).catch(() => loadSite(anonClient())), ["site-v2"], { revalidate: 60, tags: ["site"] });
 
 /**
  * The public catalogue as every visitor sees it. Shared between requests for up to a minute, which removes the database round trips
@@ -100,29 +105,17 @@ export const getSite = cache(cachedSite);
 /** The same catalogue read fresh with the current session, for the back office. */
 export const getSiteLive = cache(async () => loadSite(await createClient()));
 
-/** The signed-in user (verified from the JWT) with membership and tenancy, or null. */
+/** The id of the signed-in user, verified from the JWT without a database call, or null. */
+export const getUid = cache(async (): Promise<string | null> => {
+  const { data } = await (await createClient()).auth.getClaims();
+  return data?.claims?.sub ?? null;
+});
+
+/**
+ * The signed-in user with membership and tenancy, or null. Only for pages that are rendered per visitor (account, booking, membership,
+ * admin): the public pages in next.config.ts are cached for everyone and use useViewer() in the browser instead.
+ */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const uid = data?.claims?.sub;
-  if (!uid) return null;
-  const [p, m, t] = await Promise.all([
-    supabase.from("profiles").select("id,email,name,phone,company,role").eq("id", uid).maybeSingle(),
-    supabase.from("memberships").select("status,until").eq("user_id", uid).maybeSingle(),
-    supabase.from("office_tenants").select("office_id").eq("user_id", uid).maybeSingle(),
-  ]);
-  if (!p.data) return null;
-  const mem = m.data;
-  const isMember = !!mem && mem.status === "active" && (!mem.until || new Date(mem.until).getTime() > Date.now());
-  return {
-    id: p.data.id,
-    email: p.data.email,
-    name: p.data.name,
-    phone: p.data.phone,
-    company: p.data.company,
-    role: p.data.role === "admin" ? "admin" : "customer",
-    isMember,
-    memberUntil: isMember ? (mem?.until ?? null) : null,
-    officeId: t.data?.office_id ?? null,
-  };
+  const uid = await getUid();
+  return uid ? loadViewer(await createClient(), uid) : null;
 });

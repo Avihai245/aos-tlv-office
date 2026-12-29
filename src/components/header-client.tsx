@@ -38,7 +38,7 @@ export function LangToggle({ lang, label, aria, variant }: { lang: Lang; label: 
   );
 }
 
-function isCurrent(pathname: string, item: NavItem) {
+function isCurrent(pathname: string, item: Pick<NavItem, "match">) {
   const p = stripLang(pathname);
   if (!item.match) return false;
   return p === item.match || p.startsWith(item.match + "/");
@@ -68,7 +68,7 @@ export function MobileHeader({
   items: NavItem[];
   bookHref: string;
   accountHref: string;
-  labels: { navAria: string; navBook: string; navBookS: string; menu: string; langFull: string; langAria: string; account: string };
+  labels: { navAria: string; navBook: string; navBookS: string; menu: string; langFull: string; langAria: string; account: React.ReactNode };
 }) {
   const pathname = usePathname();
   // The menu is open for a specific path, so navigating anywhere closes it without an effect.
@@ -120,7 +120,7 @@ export function MobileHeader({
       {open && (
         <nav id="mnav" aria-label={labels.navAria} className="mnav">
           {[...items, { label: labels.account, href: accountHref, match: "/account" }].map((n) => (
-            <Link key={n.label} href={n.href} className="item" aria-current={isCurrent(pathname, n) ? "page" : undefined}>
+            <Link key={n.href} href={n.href} className="item" aria-current={isCurrent(pathname, n) ? "page" : undefined}>
               {n.label}
               <span aria-hidden="true" style={{ color: "var(--g2)" }}>
                 {arrow}

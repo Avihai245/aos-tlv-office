@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Dict, Lang } from "@/i18n";
 import { tr } from "@/i18n";
-import type { Viewer } from "@/lib/types";
+import { AccountLabel } from "./account-label";
 import { HeaderNav, LangToggle, MobileHeader, type NavItem } from "./header-client";
 import { Logo } from "./logo";
 
@@ -14,9 +14,9 @@ export function navItems(lang: Lang, t: Dict, bookHref: string): NavItem[] {
   ];
 }
 
-export function SiteHeader({ lang, t, viewer, bookHref }: { lang: Lang; t: Dict; viewer: Viewer | null; bookHref: string }) {
+export function SiteHeader({ lang, t, bookHref }: { lang: Lang; t: Dict; bookHref: string }) {
   const items = navItems(lang, t, bookHref);
-  const account = viewer ? tr(lang, "האזור שלי", "My area") : t.signInL;
+  const account = <AccountLabel out={t.signInL} mine={tr(lang, "האזור שלי", "My area")} />;
   const accountHref = `/${lang}/account`;
   return (
     <header className="hdr">

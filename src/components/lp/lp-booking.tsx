@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
+import { cardPaymentOn, payByCard, useCardPayment } from "@/lib/card-payment";
 import { addDays, dowOf, fmtLong, money, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import type { RoomCopy } from "@/lib/lp-copy";
 import { fetchSlots } from "@/lib/slots";
+import { liveSlots } from "@/lib/slots-client";
 import { createClient } from "@/lib/supabase/client";
 import { getUtm, track } from "@/lib/track";
 import type { Pkg, Slot } from "@/lib/types";
+import { refreshViewer, useViewer } from "@/lib/viewer-client";
 import { bookingPath } from "@/lib/urls";
 import { AuthPanel } from "../auth-panel";
 
@@ -17,7 +20,6 @@ export type LpRoom = { id: string; price: number; priceHalf: number; priceDay: n
 export type LpCfg = { cancelHours: number; requestHours: number; taxMode: "none" | "included" | "added"; memberDiscount: number };
 /** A choice carried in the address (?p=&d=&s=), so signing in with Google or an email link returns to the chosen slot. initialSlots are for `pkg`, or p3. */
 export type LpPick = { pkg: string | null; date: string | null; start: number | null };
-export type LpViewer = { id: string; name: string; email: string; phone: string; isMember: boolean } | null;
 
 const DAYS = 14;
 const CHECK = "M20 6 9 17l-5-5";
@@ -27,30 +29,49 @@ const CHECK = "M20 6 9 17l-5-5";
  * It uses the same database functions as the booking page (availability, hold, request) and records the request as coming from
  * this page together with the campaign tags, so it shows up in the same calendar and in the back office like any other booking.
  */
-export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlots, initial, nextPath }: { lang: Lang; t: Dict; c: RoomCopy; room: LpRoom; packages: Pkg[]; cfg: LpCfg; viewer: LpViewer; initialSlots: Slot[]; initial: LpPick; nextPath: string }) {
+export function LpBooking({ lang, t, c, room, packages, cfg, today: renderedDay, initialSlots, initial, nextPath }: { lang: Lang; t: Dict; c: RoomCopy; room: LpRoom; packages: Pkg[]; cfg: LpCfg; /** the day the page was rendered on */ today: string; initialSlots: Slot[]; initial: LpPick; nextPath: string }) {
   const he = lang === "he";
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const loc = he ? "he-IL" : "en-GB";
   const arrow = he ? "←" : "→";
-  const today = todayKey();
+  const { viewer, ready, signedIn } = useViewer();
+  const cardOn = useCardPayment();
+  const [today, setToday] = useState(renderedDay);
   const member = !!viewer?.isMember;
 
   const [slotsBy, setSlotsBy] = useState<Record<string, Slot[]>>({ [initial.pkg ?? "p3"]: initialSlots });
   const [pkg, setPkg] = useState<string | null>(() => initial.pkg ?? packages.find((p) => p.id === "p3")?.id ?? null);
   const [pickedDate, setPickedDate] = useState<string | null>(initial.date);
   const [start, setStart] = useState<number | null>(initial.start);
-  const [step, setStep] = useState<"pick" | "details" | "done">(() => (initialSlots.some((s) => s.day === initial.date && s.start === initial.start && s.state === "free") ? "details" : "pick"));
+  const [stepState, setStep] = useState<"pick" | "details" | "done">(() => (initialSlots.some((s) => s.day === initial.date && s.start === initial.start && s.state === "free") ? "details" : "pick"));
   const [hint, setHint] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [localUid, setLocalUid] = useState<string | null>(null);
-  const [phone, setPhone] = useState(viewer?.phone ?? "");
+  const [typedPhone, setPhone] = useState<string | null>(null);
+  const phone = typedPhone ?? viewer?.phone ?? "";
   const [done, setDone] = useState<{ ref: string; when: string; total: string } | null>(null);
 
   const uid = viewer?.id ?? localUid;
   const list = useMemo(() => slotsBy[pkg ?? "p3"] ?? slotsBy.p3 ?? [], [slotsBy, pkg]);
   const pk = packages.find((p) => p.id === pkg) ?? null;
+
+  // The page may have waited in the CDN, and a member sees more than it holds: read the day and the availability again.
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    const day = todayKey();
+    setToday(day);
+    for (const p of new Set(["p3", initial.pkg ?? "p3"])) {
+      void liveSlots(room.id, day, DAYS, p).then((list) => {
+        if (live && list) setSlotsBy((s) => ({ ...s, [p]: list }));
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [ready, viewer?.id, room.id, initial.pkg]);
 
   // The next 14 days with what is open on each, for the package chosen (3 hours until one is chosen).
   const days = useMemo(() => {
@@ -68,6 +89,8 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
   const open = days.filter((d) => d.st === "open");
   const slots = pkg && date && !loading ? list.filter((s) => s.day === date) : [];
   const chosen = pkg && date && start !== null ? slots.find((s) => s.start === start && s.state === "free") ?? null : null;
+  // The slot in the address may have been taken since: back to choosing.
+  const step = stepState === "details" && !loading && !chosen ? "pick" : stepState;
   const end = chosen && pk ? chosen.start + pk.hours : null;
 
   const base = (p: Pkg) => (p.id === "half" ? room.priceHalf : p.id === "day" ? room.priceDay : room.price);
@@ -119,6 +142,13 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
       }
       return;
     }
+    if (await cardPaymentOn()) {
+      const code = await payByCard(h.booking.id, lang);
+      if (!code) return; // on the way to the payment page
+      setBusy(false);
+      setErr(errText(code, lang, cfg.cancelHours));
+      return;
+    }
     const req = await supabase.rpc("request_booking", { p_booking: h.booking.id });
     const r = (req.data ?? {}) as { err?: string; booking?: { ref: string; total: number } };
     setBusy(false);
@@ -139,6 +169,7 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
     setLocalUid(u.user.id);
     const { data: p } = await supabase.from("profiles").select("phone").eq("id", u.user.id).maybeSingle();
     setPhone(p?.phone ?? "");
+    void refreshViewer();
     router.refresh();
     if (p?.phone) await book(u.user.id);
   }
@@ -264,7 +295,8 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
               {c.change}
             </button>
           </div>
-          {!uid && (
+          {!uid && signedIn && !ready && <div className="auth-box auth-wait" role="status" aria-label={t.busyL} />}
+          {!uid && !(signedIn && !ready) && (
             <>
               <p className="lp-note" style={{ fontSize: 15 }}>
                 {c.signInFirst}
@@ -291,17 +323,19 @@ export function LpBooking({ lang, t, c, room, packages, cfg, viewer, initialSlot
                 {viewer?.name || viewer?.email || ""}
                 {viewer?.email && viewer?.name ? ` · ${viewer.email}` : ""}
               </p>
-              <button type="button" className="lp-submit dark" disabled={busy} onClick={() => void book(uid)} data-cta="send_request">
-                {busy ? tr(lang, "רגע…", "One moment…") : c.submitReq}
+              <button type="button" className="lp-submit dark" disabled={busy || cardOn === null} onClick={() => void book(uid)} data-cta="send_request">
+                {busy || cardOn === null ? tr(lang, "רגע…", "One moment…") : cardOn ? `${tr(lang, "לתשלום ואישור ההזמנה", "Pay and confirm")} · ${total}` : c.submitReq}
               </button>
-              {/* True while payment is offline: sending the request charges nothing. Remove once online payment goes live. */}
-              <p className="lp-note">{tr(lang, "לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>
+              {cardOn !== null && <p className="lp-note">{cardOn ? tr(lang, "התשלום בעמוד מאובטח של קארדקום. ההזמנה מאושרת מיד לאחר התשלום.", "You pay on a secure Cardcom page. The booking is confirmed as soon as you pay.") : tr(lang, "לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>}
               {viewer && (
                 <button
                   type="button"
                   className="lp-linkbtn"
                   onClick={async () => {
                     await supabase.auth.signOut();
+                    setLocalUid(null);
+                    setPhone(null);
+                    void refreshViewer();
                     router.refresh();
                   }}
                 >

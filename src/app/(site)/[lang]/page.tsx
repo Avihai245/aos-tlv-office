@@ -8,14 +8,16 @@ import { JsonLd } from "@/components/json-ld";
 import { Faq } from "@/components/faq";
 import { Gallery } from "@/components/gallery";
 import { HeroPanel, HeroVideo } from "@/components/hero-client";
+import { HeroNext, LiveSlots, NextSlots } from "@/components/live-slots";
 import { MapEmbed } from "@/components/map-embed";
 import { MembershipBanner } from "@/components/membership-banner";
 import { OfficeExplorer } from "@/components/office-explorer";
+import { SavedLang } from "@/components/saved-lang";
 import { getT, isLang, tr } from "@/i18n";
-import { availOf, heroDates, nextSlotLinks } from "@/lib/availability";
+import { slotsView } from "@/lib/availability";
 import { contactLinks, mapQuery, siteText } from "@/lib/contact";
-import { getSite, getViewer } from "@/lib/data";
-import { fixRanges, imgSrc, money, todayKey } from "@/lib/format";
+import { getSite } from "@/lib/data";
+import { fixRanges, imgSrc, money, nowMs, todayKey } from "@/lib/format";
 import { officeView } from "@/lib/office-view";
 import { buildFaqs } from "@/lib/faq";
 import { faqSchema, graph } from "@/lib/schema";
@@ -23,7 +25,6 @@ import { pageMeta } from "@/lib/seo";
 import { roomFeatures } from "@/lib/room-features";
 import { availability } from "@/lib/slots-server";
 import { roomPath } from "@/lib/urls";
-import { createClient } from "@/lib/supabase/server";
 
 // Pre-sized hero photo, served straight from the CDN instead of through the runtime image optimizer.
 // Self-hosted, muted 720p loop. NEXT_PUBLIC_HERO_VIDEO overrides the file, or set it to "vimeo" to use the Vimeo player instead.
@@ -67,14 +68,12 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const t = getT(lang);
   const he = lang === "he";
   const arrow = he ? "←" : "→";
-  const [site, viewer] = await Promise.all([getSite(), getViewer()]);
+  const site = await getSite();
   const { settings, offices } = site;
   const c = settings.content;
   const s = siteText(c, lang);
   const room = site.rooms[0];
-  const supabase = await createClient();
-  const slots = room ? await availability(supabase, !!viewer, room.id, todayKey(), 62, "p3") : [];
-  const av = availOf(slots, t, lang);
+  const slots = room ? await availability(room.id, todayKey(), 62, "p3") : [];
 
   const roomHref = room ? roomPath(lang, room) : `/${lang}/rooms`;
   const roomName = room ? (he ? room.nameHe : room.nameEn) : "";
@@ -87,8 +86,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         ? tr(lang, "המחיר כולל מע״מ", "VAT included")
         : t.taxNone;
 
-  const dates = heroDates(slots, t, lang, (d) => `${roomHref}?d=${d}`);
-  const nextSlots = nextSlotLinks(slots, t, lang, (x) => `${roomHref}?d=${x.day}&s=${x.start}&p=p3`);
   const feats = room ? roomFeatures(room, lang) : [];
   const roomImg = room?.images[0];
 
@@ -118,7 +115,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const lbLabels = { prev: t.prevImg, next: t.nextImg, close: t.close };
 
   return (
-    <>
+    <LiveSlots lang={lang} t={t} roomId={room?.id ?? null} roomHref={roomHref} initial={slotsView(slots, t, lang, roomHref)} renderedAt={nowMs()}>
+      <SavedLang lang={lang} />
       <JsonLd data={graph(faqSchema(faqs))} />
       <section aria-labelledby="hero-h" className="hero">
         <div aria-hidden="true" className="hero-bg">
@@ -129,12 +127,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <HeroVideo src={HERO_VIDEO === "vimeo" ? undefined : HERO_VIDEO} />
           <div className="hero-shade" />
         </div>
-        {nextSlots[0] && (
-          <Link href={nextSlots[0].href} className="hero-next">
-            <i className="dot" style={{ background: "#4cc38a" }} />
-            {t.nextFreeL} · {nextSlots[0].day} · {nextSlots[0].time}
-          </Link>
-        )}
+        <HeroNext label={t.nextFreeL} />
         <div className="hero-in">
           <div className="hero-col">
             <p className="hero-kicker">
@@ -159,13 +152,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                       price: room.price > 0 ? money(room.price) : t.priceReq,
                       per: room.price > 0 ? t.per3 : "",
                       cap: tr(lang, `עד ${room.capacity} משתתפים`, `Up to ${room.capacity} people`),
-                      avail: av.avail,
-                      dot: av.dot,
                       tax: taxText,
                     }
                   : null
               }
-              dates={dates}
               offFrom={offFrom}
               offFromSub={tr(lang, "+ דמי ניהול + מע״מ", "+ management fee + VAT")}
             />
@@ -223,19 +213,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                     </li>
                   ))}
                 </ul>
-                {nextSlots.length > 0 && (
-                  <div>
-                    <p style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600, color: "#fff" }}>{t.nextSlotsT}</p>
-                    <div className="next-slots">
-                      {nextSlots.map((x) => (
-                        <Link key={x.href} href={x.href}>
-                          <span>{x.day}</span>
-                          <span>{x.time}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <NextSlots title={t.nextSlotsT} />
                 <div className="room-cta">
                   <div style={{ paddingTop: 16 }}>
                     <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
@@ -254,7 +232,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           </div>
         </div>
         <div className="wrap reveal" style={{ paddingBottom: "clamp(56px,7vw,96px)" }}>
-          <MembershipBanner lang={lang} t={t} room={room} settings={settings} viewer={viewer} />
+          <MembershipBanner lang={lang} t={t} roomPrice={room?.price ?? 0} settings={{ memberPrice: settings.memberPrice, memberDiscount: settings.memberDiscount }} />
         </div>
       </section>
 
@@ -396,6 +374,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           </div>
         </div>
       </section>
-    </>
+    </LiveSlots>
   );
 }

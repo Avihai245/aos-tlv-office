@@ -7,14 +7,14 @@ import { LpBooking } from "@/components/lp/lp-booking";
 import { LpFooter, LpHeader, otherLangHref } from "@/components/lp/lp-chrome";
 import { LpStickyBar } from "@/components/lp/lp-sticky-bar";
 import { LpTracker } from "@/components/lp/lp-tracker";
+import { SavedLang } from "@/components/saved-lang";
 import { getT, isLang } from "@/i18n";
 import { contactLinks, mapQuery, siteText } from "@/lib/contact";
-import { getSite, getViewer } from "@/lib/data";
+import { getSite } from "@/lib/data";
 import { imgSrc, money, todayKey } from "@/lib/format";
 import { ROOM_ICONS, roomCopy } from "@/lib/lp-copy";
 import { pageMeta } from "@/lib/seo";
 import { availability } from "@/lib/slots-server";
-import { createClient } from "@/lib/supabase/server";
 
 // Short titles for the room's own photos. A photo added in the back office shows its description instead.
 const SHOT_TITLES: Record<string, readonly [string, string]> = {
@@ -48,7 +48,8 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   const t = getT(lang);
   const c = roomCopy(lang);
   const arrow = he ? "←" : "→";
-  const [site, viewer] = await Promise.all([getSite(), getViewer()]);
+  const site = await getSite();
+  const today = todayKey();
   const { settings, packages } = site;
   const room = site.rooms[0];
   const s = siteText(settings.content, lang);
@@ -63,11 +64,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   const picked = pkg && /^\d{4}-\d{2}-\d{2}$/.test(one(sp.d)) && /^\d{1,2}(\.5)?$/.test(one(sp.s));
   const initial = picked ? { pkg, date: one(sp.d), start: Number(one(sp.s)) } : { pkg: null, date: null, start: null };
 
-  let initialSlots: Awaited<ReturnType<typeof availability>> = [];
-  if (room) {
-    const supabase = await createClient();
-    initialSlots = await availability(supabase, !!viewer, room.id, todayKey(), 14, initial.pkg ?? "p3");
-  }
+  const initialSlots = room ? await availability(room.id, today, 14, initial.pkg ?? "p3") : [];
 
   const sub = c.sub.replace("{cap}", String(room?.capacity ?? 10));
   const gallery = (room?.images ?? []).slice(0, 4).map((g) => ({ src: imgSrc(g.src), alt: (he ? g.he : g.en) || c.bookT, title: SHOT_TITLES[g.src]?.[he ? 0 : 1] ?? ((he ? g.he : g.en) || c.bookT) }));
@@ -126,6 +123,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
 
   return (
     <>
+      <SavedLang lang={lang} />
       <LpTracker lp="room" />
       <LpHeader lang={lang} c={c} ctaHref="#book" langHref={otherLangHref(lang, "meeting-room", sp)} siteLinks={false} />
       <main id="main" className="mr">
@@ -148,7 +146,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                 room={{ id: room.id, price: room.price, priceHalf: room.priceHalf, priceDay: room.priceDay, hours: room.hours }}
                 packages={packages}
                 cfg={{ cancelHours: settings.cancelHours, requestHours: settings.requestHours, taxMode: settings.taxMode, memberDiscount: settings.memberDiscount }}
-                viewer={viewer ? { id: viewer.id, name: viewer.name, email: viewer.email, phone: viewer.phone, isMember: viewer.isMember } : null}
+                today={today}
                 initialSlots={initialSlots}
                 initial={initial}
                 nextPath={`/${lang}/lp/meeting-room`}
