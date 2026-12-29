@@ -15,7 +15,8 @@ export default async function Bookings({ searchParams }: PageProps<"/admin/booki
 
   const supabase = await createClient();
   let query = supabase.from("bookings").select("*").order("starts_at", { ascending: false }).limit(400);
-  if (s !== "all") query = query.eq("status", s);
+  if (s === "refund") query = query.eq("pay", "refund_pending");
+  else if (s !== "all") query = query.eq("status", s);
   const [{ data }, rooms] = await Promise.all([query, getRoomNames()]);
   const rows = ((data ?? []) as BookingRow[]).filter(
     (b) => !q || [b.name, b.email, b.phone, b.ref].some((x) => (x ?? "").toLowerCase().includes(q)),

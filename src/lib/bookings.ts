@@ -12,6 +12,16 @@ type Row = {
   ends_at: string;
 };
 
+export type MyPayment = { id: string; booking_id: string | null; amount: number; status: string; at: string; doc_number: number | null };
+
+/** The signed-in customer's payments and refunds, newest first. doc_number is set when there is an invoice to open. */
+export async function getMyPayments(userId: string, booking?: string) {
+  const supabase = await createClient();
+  const q = supabase.from("payments").select("id,booking_id,amount,status,at,doc_number").eq("user_id", userId);
+  const { data } = await (booking ? q.eq("booking_id", booking) : q).order("at", { ascending: false });
+  return (data ?? []) as MyPayment[];
+}
+
 /** The signed-in customer's bookings, split into upcoming (or in progress) and past, newest history first. */
 export async function getMyBookings(userId: string) {
   const supabase = await createClient();

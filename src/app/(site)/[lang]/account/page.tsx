@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CancelBooking, SignOutButton } from "@/components/booking-actions";
+import { InvoiceLink } from "@/components/invoice-link";
 import { LoginCard } from "@/components/login-card";
 import { errText, getT, isLang, payText, statusText, tr } from "@/i18n";
 import { getSite, getUid, getViewer } from "@/lib/data";
-import { fmtDow, fmtMon, fmtShort, localParts, money, range } from "@/lib/format";
+import { fmtDate, fmtDow, fmtMon, fmtShort, localParts, money, range } from "@/lib/format";
 import { bookingPath, roomPath } from "@/lib/urls";
-import { getMyBookings } from "@/lib/bookings";
+import { getMyBookings, getMyPayments } from "@/lib/bookings";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -20,7 +21,12 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
   const sp = await searchParams;
   const t = getT(lang);
   // The bookings are asked for together with the profile, which saves a round trip to the database.
-  const [site, viewer, bookings] = await Promise.all([getSite(), getViewer(), getUid().then((uid) => (uid ? getMyBookings(uid) : null))]);
+  const [site, viewer, bookings, payments] = await Promise.all([
+    getSite(),
+    getViewer(),
+    getUid().then((uid) => (uid ? getMyBookings(uid) : null)),
+    getUid().then((uid) => (uid ? getMyPayments(uid) : [])),
+  ]);
 
   if (!viewer || !bookings) {
     return (
@@ -41,7 +47,7 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
     );
   }
 
-  const tab = sp.tab === "past" ? "past" : "up";
+  const tab = sp.tab === "past" || sp.tab === "pay" ? sp.tab : "up";
   const { now, up, past } = bookings;
   const cancelHours = site.settings.cancelHours;
   const roomName = (id: string) => {
@@ -57,6 +63,7 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
   const tabs = [
     { key: "up", label: t.tUp, badge: up.length },
     { key: "past", label: t.tPast, badge: 0 },
+    { key: "pay", label: tr(lang, "חשבוניות", "Invoices"), badge: 0 },
   ];
 
   return (
@@ -169,6 +176,44 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
                       <Link href={roomHref(b.room_id)} className="link-u" style={{ fontWeight: 600 }}>
                         {t.bookAgain}
                       </Link>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+
+        {tab === "pay" && (
+          <>
+            {payments.length === 0 && <p style={{ color: "var(--g1)", background: "var(--bg-2)", borderRadius: 12, padding: 20, margin: 0 }}>{tr(lang, "עוד אין תשלומים.", "No payments yet.")}</p>}
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, borderTop: "1px solid var(--line)" }}>
+              {payments.map((p) => {
+                const b = [...up, ...past].find((x) => x.id === p.booking_id);
+                const refund = p.status === "refund";
+                return (
+                  <li key={p.id} className="acc-past">
+                    <span>
+                      <b style={{ fontWeight: 600 }}>{refund ? tr(lang, "זיכוי", "Refund") : tr(lang, "תשלום", "Payment")}</b>
+                      <br />
+                      <span style={{ fontSize: 13, color: "var(--g2)" }}>{fmtDate(p.at, lang, { day: "numeric", month: "long", year: "numeric" })}</span>
+                    </span>
+                    <span>
+                      {b && (
+                        <Link href={bookingPath(lang, b.ref)} className="link-u">
+                          {roomName(b.room_id)} · {fmtShort(localParts(b.starts_at).date, lang)}
+                        </Link>
+                      )}
+                    </span>
+                    <span style={{ direction: "ltr", textAlign: "start" }}>{money(Math.abs(Number(p.amount)))}</span>
+                    <span style={{ display: "flex", justifyContent: "flex-end" }}>
+                      {p.doc_number && (
+                        <InvoiceLink
+                          payment={p.id}
+                          label={refund ? tr(lang, "חשבונית זיכוי", "Credit invoice") : tr(lang, "חשבונית", "Invoice")}
+                          failed={tr(lang, "החשבונית לא נפתחה. נסו שוב.", "The invoice did not open. Please try again.")}
+                        />
+                      )}
                     </span>
                   </li>
                 );

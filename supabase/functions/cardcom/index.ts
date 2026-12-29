@@ -3,10 +3,15 @@
 //                                                            While it is off, a signed-in administrator still gets true and can make a 5 ILS trial payment
 //   POST { action: "start", booking, lang } -> { url } | { state: "paid" } | { err }   opens a payment page for the signed-in customer's booking
 //   POST { action: "check", booking }       -> { state: "paid" | "problem" | "open" }  asks Cardcom, when the customer comes back
+//   POST { action: "invoice", payment }     -> { url }          the document Cardcom issued for a payment, for the person who paid
+//   POST { action: "charges", booking }     -> { charges, refunds }   administrators: a booking's card payments, and whether refunding from here is set up
+//   POST { action: "refund", deal, cancel } -> { state: "done" | "failed" | "unknown", error? } | { err }   administrators: refunds one payment in full
+//   POST { action: "resolve", refund, done } -> { state } | { err }   administrators: settles a refund that got no answer, after looking in Cardcom
 //   any method, ?deal=<id>                  Cardcom's webhook. Anything but 200 makes Cardcom call again (7 times over about a day).
 // Neither the webhook nor the return to the site is trusted: a booking is confirmed only by what GetLpResult says.
 // Deploy with JWT verification off (Cardcom has no token); customers are checked here.
 // Secrets: CARDCOM_TERMINAL, CARDCOM_API_NAME, and optionally CARDCOM_DOCUMENT (e.g. TaxInvoiceAndReceipt) to have Cardcom issue the invoice.
+// Refunds need CARDCOM_API_PASSWORD too; without it everything else works and the back office says refunds are not set up.
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -15,7 +20,10 @@ const SITE = env("SITE_URL") || "https://aostlv.com";
 const API = env("CARDCOM_API") || "https://secure.cardcom.solutions/api/v11";
 const TERMINAL = Number(env("CARDCOM_TERMINAL"));
 const API_NAME = env("CARDCOM_API_NAME");
+const API_PASSWORD = env("CARDCOM_API_PASSWORD");
 const DOCUMENT = env("CARDCOM_DOCUMENT");
+/** CancelDoc speaks in numbers, everything else in names: the documents a payment can have, and the credit document each one gets. */
+const DOC_CODE: Record<string, number> = { TaxInvoiceAndReceipt: 1, Receipt: 3, TaxInvoice: 305, ReceiptForTaxInvoice: 400, DonationReceipt: 405 };
 const FROM = "AOS <office@aostlv.com>";
 const OFFICE = "office@sabatiers.com";
 /** GetLpResult: nobody has finished paying on this page yet. */
@@ -32,15 +40,25 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
   return data;
 }
 
+const post = (path: string, body: Record<string, unknown>, ms = 20_000) =>
+  fetch(`${API}/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ApiName: API_NAME, ...body }), signal: AbortSignal.timeout(ms) });
+
 async function cardcom(path: string, body: Record<string, unknown>) {
-  const r = await fetch(`${API}/LowProfile/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ TerminalNumber: TERMINAL, ApiName: API_NAME, ...body }),
-    signal: AbortSignal.timeout(20_000),
-  });
+  const r = await post(`LowProfile/${path}`, { TerminalNumber: TERMINAL, ...body });
   if (!r.ok) throw new Error(`cardcom ${path}: http ${r.status}`);
   return await r.json();
+}
+
+const https = (v: unknown) => (typeof v === "string" && v.startsWith("https://") ? v : null);
+
+/** Keeps the document that came with a payment's result. */
+// deno-lint-ignore no-explicit-any
+async function keepDocument(deal: string, r: any): Promise<string | null> {
+  const doc = r.DocumentInfo;
+  const url = https(doc?.DocumentUrl) ?? https(r.TranzactionInfo?.DocumentUrl);
+  if (doc?.ResponseCode === 0 && doc.DocumentNumber > 0) await rpc("card_doc_set", { p_deal: deal, p_type: String(doc.DocumentType), p_number: doc.DocumentNumber, p_url: url });
+  else if (DOCUMENT) console.error("no document", deal, doc?.ResponseCode, doc?.Description);
+  return url;
 }
 
 /** Closes a payment page that was opened before, so it cannot be paid next to a new one. If it fails we go on: a second payment is still caught and marked for a refund. */
@@ -78,6 +96,7 @@ async function settle(deal: string): Promise<State> {
   }
   const out = await rpc("card_deal_settle", { p_deal: deal, p_tran: String(t.TranzactionId), p_amount: t.Amount });
   if (out.err) throw new Error(`settle ${deal}: ${out.err}`);
+  await keepDocument(deal, r).catch((e) => console.error("document", deal, String(e)));
   // A failed email must not undo a recorded payment.
   if (out.first) await notify(out.state, out.booking, String(t.TranzactionId)).catch((e) => console.error("mail", String(e)));
   return out.state;
@@ -134,14 +153,84 @@ async function start(booking: string, user: string, lang: "he" | "en") {
   return json({ url: r.Url, ref: d.ref });
 }
 
+type Charge = { deal: string; doc_number: number | null };
+
+/** A booking's card payments. A payment whose document was not ready when it was recorded is asked about again. */
+async function charges(booking: string, user: string): Promise<Charge[] | null> {
+  const list = (await rpc("card_charges", { p_booking: booking, p_user: user })) as Charge[] | null;
+  const missing = DOCUMENT ? (list ?? []).filter((c) => !c.doc_number) : [];
+  if (!missing.length) return list;
+  for (const c of missing) await refreshDocument(c.deal).catch((e) => console.error("document", c.deal, String(e)));
+  return await rpc("card_charges", { p_booking: booking, p_user: user });
+}
+
+async function refreshDocument(deal: string) {
+  const d = await rpc("card_deal", { p_deal: deal });
+  if (d?.low_profile_id) await keepDocument(deal, await cardcom("GetLpResult", { LowProfileId: d.low_profile_id }));
+}
+
+/** Refunds a payment in full. With an invoice, CancelDoc refunds the card and issues the credit document together; without one only the card is refunded. */
+async function refund(deal: string, user: string, cancel: boolean) {
+  if (!API_PASSWORD) return json({ err: "norefund" }, 503);
+  if (!(await rpc("card_payment_admin", { p_user: user }))) return json({ err: "auth" }, 403);
+  // A payment may have an invoice we have not heard about; refunding the card alone would leave it standing. If this cannot be asked, nothing is refunded.
+  await refreshDocument(deal);
+  const o = await rpc("card_refund_open", { p_deal: deal, p_user: user, p_cancel: cancel });
+  if (o.err) return json({ err: o.err }, 409);
+  const code = o.doc_number ? DOC_CODE[o.doc_type] : 0;
+  let state: "done" | "failed" | "unknown" = "unknown";
+  let error = "";
+  let doc: number | null = null;
+  if (code === undefined) {
+    state = "failed";
+    error = `document type ${o.doc_type}`;
+  } else {
+    try {
+      const r = code
+        ? await post("Documents/CancelDoc", { ApiPassword: API_PASSWORD, DocumentNumber: o.doc_number, DocumentType: code }, 60_000)
+        : await post("Transactions/RefundByTransactionId", { ApiPassword: API_PASSWORD, TransactionId: Number(o.tran) }, 60_000);
+      const a = await r.json().catch(() => null);
+      // Only a clear answer counts. Anything else may have gone through, and must be looked up in Cardcom before trying again.
+      if (r.ok && a?.ResponseCode === 0) {
+        state = "done";
+        doc = code && a.NewDocumentNumber > 0 ? a.NewDocumentNumber : null;
+      } else if (a && typeof a.ResponseCode === "number" && a.ResponseCode !== 0 && r.status < 500) state = "failed";
+      error = state === "done" ? "" : a ? `${a.ResponseCode ?? r.status} ${a.Description ?? ""}`.trim() : `http ${r.status}`;
+    } catch (e) {
+      error = (e as Error).name;
+    }
+  }
+  if (state !== "done") console.error("refund", deal, state, error);
+  const out = await rpc("card_refund_close", { p_refund: o.refund, p_state: state, p_error: error, p_doc_type: doc ? `${o.doc_type}Refund` : null, p_doc_number: doc });
+  if (state === "done") await notifyRefund(out.booking).catch((e) => console.error("mail", String(e)));
+  return json({ state, error });
+}
+
+/** The address of a payment's document. Asked for each time, because how long an address works is not documented. */
+async function invoice(payment: string, user: string) {
+  const d = await rpc("card_doc", { p_payment: payment, p_user: user });
+  if (!d) return json({ err: "nf" }, 404);
+  let url: string | null = null;
+  try {
+    if (!d.refund) {
+      const r = await cardcom("GetLpResult", { LowProfileId: d.low_profile_id });
+      url = https(r.DocumentInfo?.DocumentUrl) ?? https(r.TranzactionInfo?.DocumentUrl);
+    }
+    if (!url && API_PASSWORD) url = https((await (await post("Documents/CreateDocumentUrl", { ApiPassword: API_PASSWORD, DocumentType: d.type, DocumentNumber: d.number })).json()).DocUrl);
+  } catch (e) {
+    console.error("invoice", payment, String(e));
+  }
+  url ??= https(d.url);
+  return url ? json({ url }) : json({ err: "gen" }, 502);
+}
+
 const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Tells the office about a paid booking, or about a charge to refund, and sends the customer a confirmation. */
-async function notify(state: State, b: Booking, tran: string) {
+async function mailer(b: Booking) {
   const ses = await rpc("ses_config");
-  if (!ses?.ses_access_key_id) return;
+  if (!ses?.ses_access_key_id) return null;
   const aws = new AwsClient({ accessKeyId: ses.ses_access_key_id, secretAccessKey: ses.ses_secret_access_key, region: ses.ses_region, service: "ses", retries: 2 });
-  const send = async (to: string, title: string, rows: [string, string][], note: string, link: [string, string]) => {
+  return async (to: string, title: string, rows: [string, string][], note: string, link: [string, string]) => {
     const all = rows.filter(([, v]) => v);
     const cells = all.map(([k, v]) => `<tr><td style="padding:10px 0;border-bottom:1px solid #ece5da;color:#6b645a;width:110px;vertical-align:top">${k}</td><td style="padding:10px 0;border-bottom:1px solid #ece5da;color:#14120f;font-weight:600"><span dir="auto">${esc(v)}</span></td></tr>`).join("");
     const html = `<!doctype html><html lang="he" dir="rtl"><body style="margin:0;background:#f6f1ea;font-family:Arial,sans-serif;font-size:16px;line-height:1.5">
@@ -162,11 +251,26 @@ async function notify(state: State, b: Booking, tran: string) {
     });
     if (!r.ok) console.error("ses", r.status, await r.text());
   };
-  const when: [string, string][] = [["תאריך", b.date], ["שעות", `${b.start} עד ${b.end}`], ["סכום", `${b.amount} ₪`], ["מספר הזמנה", b.ref]];
+}
+
+const details = (b: Booking): [string, string][] => [["תאריך", b.date], ["שעות", `${b.start} עד ${b.end}`], ["סכום", `${b.amount} ₪`], ["מספר הזמנה", b.ref]];
+
+/** Tells the customer that their payment was refunded. */
+async function notifyRefund(b: Booking & { cancelled: boolean }) {
+  const send = await mailer(b);
+  const note = `זיכינו את כרטיס האשראי שבו שילמתם. הזיכוי יופיע בפירוט הכרטיס לפי מועדי חברת האשראי.${b.cancelled ? " ההזמנה בוטלה." : ""}`;
+  if (send && b.email) await send(b.email, "הזיכוי שלכם בוצע", details(b), note, ["לצפייה בהזמנה", `${SITE}/he/booking/${b.ref}`]);
+}
+
+/** Tells the office about a paid booking, or about a charge to refund, and sends the customer a confirmation. */
+async function notify(state: State, b: Booking, tran: string) {
+  const send = await mailer(b);
+  if (!send) return;
+  const when = details(b);
   const who: [string, string][] = [["שם", b.name], ["טלפון", b.phone], ["אימייל", b.email], ["חברה", b.company], ["עסקה בקארדקום", tran]];
   const admin: [string, string] = ["פתיחה במערכת הניהול", `${SITE}/admin/bookings`];
   if (state === "problem") {
-    await send(OFFICE, "תשלום שצריך לזכות", [...when, ...who], `הלקוח חויב, אבל אי אפשר היה לאשר את ההזמנה: המועד כבר לא פנוי, ההזמנה בוטלה או ששולמה פעמיים. יש לזכות את העסקה בקארדקום במלואה${DOCUMENT ? ", כולל חשבונית זיכוי" : ""}.`, admin);
+    await send(OFFICE, "תשלום שצריך לזכות", [...when, ...who], `הלקוח חויב, אבל אי אפשר היה לאשר את ההזמנה: המועד כבר לא פנוי, ההזמנה בוטלה או ששולמה פעמיים. יש לזכות את העסקה במלואה${DOCUMENT ? ", כולל חשבונית זיכוי" : ""}: בכפתור הזיכוי שבפרטי ההזמנה, או בקארדקום.`, admin);
     return;
   }
   await send(OFFICE, "הזמנה חדשה ששולמה", [...when, ...who], "ההזמנה שולמה ואושרה. לא נדרשת פעולה.", admin);
@@ -191,10 +295,23 @@ Deno.serve(async (req) => {
 
     const { data: u } = await db.auth.getUser(token);
     if (!u?.user) return json({ err: "auth" }, 401);
-    const b = (await req.json().catch(() => null)) as { action?: string; booking?: string; lang?: string } | null;
+    const user = u.user.id;
+    const b = (await req.json().catch(() => null)) as { action?: string; booking?: string; lang?: string; payment?: string; deal?: string; refund?: string; cancel?: boolean; done?: boolean } | null;
+    if (b?.action === "invoice") return UUID.test(b.payment ?? "") ? await invoice(b.payment!, user) : json({ err: "nf" }, 404);
+    if (b?.action === "refund") return UUID.test(b.deal ?? "") ? await refund(b.deal!, user, b.cancel !== false) : json({ err: "nf" }, 404);
+    if (b?.action === "resolve") {
+      if (!UUID.test(b.refund ?? "") || typeof b.done !== "boolean") return json({ err: "nf" }, 404);
+      const out = await rpc("card_refund_resolve", { p_refund: b.refund, p_user: user, p_done: b.done });
+      if (out.first && out.state === "done") await notifyRefund(out.booking).catch((e) => console.error("mail", String(e)));
+      return out.err ? json({ err: out.err }, 409) : json({ state: out.state });
+    }
     const booking = String(b?.booking ?? "");
     if (!UUID.test(booking)) return json({ err: "nf" }, 404);
 
+    if (b?.action === "charges") {
+      const list = await charges(booking, user);
+      return list ? json({ charges: list, refunds: !!API_PASSWORD }) : json({ err: "auth" }, 403);
+    }
     if (b?.action === "check") {
       const known = await rpc("card_booking", { p_booking: booking, p_user: u.user.id });
       if (!known) return json({ err: "nf" }, 404);
