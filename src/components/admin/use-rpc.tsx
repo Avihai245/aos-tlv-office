@@ -72,6 +72,27 @@ export function useRpc() {
   return { supabase, router, busy, err, msg, setErr, setMsg, call, run };
 }
 
+/**
+ * Form state that starts from what the server sent and follows later changes to it, field by field, without dropping other unsaved edits.
+ * Remounting the form instead (with a changing key) would also throw away the "saved" message.
+ */
+export function useSynced<T extends object>(server: T) {
+  const [base, setBase] = useState(server);
+  const [value, setValue] = useState(server);
+  if (JSON.stringify(base) !== JSON.stringify(server)) {
+    const keys = new Set([...Object.keys(base), ...Object.keys(server)]) as Set<keyof T>;
+    const next = { ...value };
+    for (const k of keys) {
+      if (JSON.stringify(base[k]) === JSON.stringify(server[k])) continue;
+      if (k in server) next[k] = server[k];
+      else delete next[k];
+    }
+    setBase(server);
+    setValue(next);
+  }
+  return [value, setValue] as const;
+}
+
 export function Notice({ err, msg }: { err: string; msg: string }) {
   if (!err && !msg) return null;
   return (

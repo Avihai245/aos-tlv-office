@@ -8,20 +8,7 @@ export default async function SettingsPage() {
   const [{ settings }, { data: audit }] = await Promise.all([getSiteLive(), supabase.from("audit_log").select("*").order("at", { ascending: false }).limit(40)]);
   return (
     <>
-      <SettingsForm
-        content={settings.content}
-        rules={{
-          holdMinutes: settings.holdMinutes,
-          requestHours: settings.requestHours,
-          cancelHours: settings.cancelHours,
-          windowDays: settings.windowDays,
-          samedayLeadHours: settings.samedayLeadHours,
-          memberPrice: settings.memberPrice,
-          memberPct: Math.round(settings.memberDiscount * 100),
-          taxPct: settings.taxPct,
-          taxMode: settings.taxMode,
-        }}
-      />
+      <SettingsForm content={settings.content} />
       <section className="card stack" style={{ marginTop: 20 }}>
         <div className="row">
           <h2 style={{ fontSize: 19 }}>נתונים ויומן פעולות</h2>

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { createAccount, findAccount } from "@/app/admin/actions";
+import { OFFICE_STATUSES, officeOnSite } from "@/lib/admin-meta";
 import type { Img } from "@/lib/types";
+import { LinesInput } from "./fields";
 import { ImageList } from "./image-list";
-import { Notice, adminErr, useRpc } from "./use-rpc";
+import { Notice, adminErr, useRpc, useSynced } from "./use-rpc";
 
 export type OfficeData = {
   id: string;
@@ -26,19 +28,9 @@ export type OfficeData = {
 };
 export type TenantUser = { id: string; name: string; email: string };
 
-const STATUSES: [string, string][] = [
-  ["unset", "זמינות בבירור"],
-  ["available", "פנוי"],
-  ["reserved", "שמור"],
-  ["occupied", "מאוכלס"],
-  ["unavailable", "לא זמין"],
-];
-const lines = (a: string[]) => a.join("\n");
-const unlines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
-
 export function OfficeEditor({ office, users, library }: { office: OfficeData; users: TenantUser[]; library: Img[] }) {
   const { run, call, supabase, busy, err, msg, setErr, setMsg } = useRpc();
-  const [o, setO] = useState(office);
+  const [o, setO] = useSynced(office);
   const set = <K extends keyof OfficeData>(k: K, v: OfficeData[K]) => setO((s) => ({ ...s, [k]: v }));
   const num = (k: "price" | "mgmtFee" | "freeHours" | "hourRate") => (e: React.ChangeEvent<HTMLInputElement>) => set(k, Math.max(0, Number(e.target.value) || 0));
   const setT = (k: keyof OfficeData["tenant"]) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set("tenant", { ...o.tenant, [k]: e.target.value });
@@ -47,9 +39,11 @@ export function OfficeEditor({ office, users, library }: { office: OfficeData; u
   const [tBusy, setTBusy] = useState(false);
 
   async function save() {
-    const ok = await run(
-      () =>
-        supabase
+    if (!o.nameHe.trim()) return setErr("נא להזין שם למשרד");
+    const t = o.tenant;
+    await run(
+      async () => {
+        const saved = await supabase
           .from("offices")
           .update({
             name_he: o.nameHe.trim(),
@@ -66,14 +60,14 @@ export function OfficeEditor({ office, users, library }: { office: OfficeData; u
             status: o.status,
             visible: o.visible,
           })
-          .eq("id", o.id),
-      "המשרד נשמר",
-    );
-    if (!ok) return;
-    const t = o.tenant;
-    await supabase.from("office_admin").upsert(
-      { office_id: o.id, tenant_name: t.name, tenant_email: t.email, tenant_phone: t.phone, tenant_since: t.since || null, notes: t.notes },
-      { onConflict: "office_id" },
+          .eq("id", o.id);
+        if (saved.error) return saved;
+        return supabase.from("office_admin").upsert(
+          { office_id: o.id, tenant_name: t.name, tenant_email: t.email, tenant_phone: t.phone, tenant_since: t.since || null, notes: t.notes },
+          { onConflict: "office_id" },
+        );
+      },
+      "המשרד נשמר. האתר מציג את השינויים.",
     );
   }
 
@@ -110,52 +104,27 @@ export function OfficeEditor({ office, users, library }: { office: OfficeData; u
       <Notice err={err} msg={msg} />
       <details className="det" open>
         <summary>
-          <div><b>פרטים כלליים</b><span>שם, סטטוס ותצוגה באתר</span></div>
+          <div><b>סטטוס ומחיר</b><span>זמינות, תצוגה באתר, שכירות ושעות בחדר הישיבות</span></div>
         </summary>
         <div className="inner">
           <div className="form-grid">
-            <div className="fld"><label htmlFor="od-nh">שם (עברית)</label><input id="od-nh" className="in" value={o.nameHe} onChange={(e) => set("nameHe", e.target.value)} /></div>
-            <div className="fld"><label htmlFor="od-ne">Name (English)</label><input id="od-ne" className="in" dir="ltr" value={o.nameEn} onChange={(e) => set("nameEn", e.target.value)} /></div>
             <div className="fld">
               <label htmlFor="od-st">סטטוס</label>
               <select id="od-st" className="in" value={o.status} onChange={(e) => set("status", e.target.value)}>
-                {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {OFFICE_STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
+              <small>{officeOnSite(o) ? OFFICE_STATUSES.find(([v]) => v === o.status)?.[3] : "לא מוצג באתר"}</small>
             </div>
-          </div>
-          <label className="chk"><input type="checkbox" checked={o.visible} onChange={(e) => set("visible", e.target.checked)} />מוצג באתר</label>
-        </div>
-      </details>
-
-      <details className="det">
-        <summary>
-          <div><b>מחירים ושעות בחדר הישיבות</b><span>שכירות, דמי ניהול, שעות חינם ומחיר לשעה</span></div>
-        </summary>
-        <div className="inner">
-          <div className="form-grid">
-            <div className="fld"><label htmlFor="od-pr">שכירות חודשית (₪)</label><input id="od-pr" className="in num" type="number" min={0} value={o.price} onChange={num("price")} /></div>
+            <div className="fld"><label htmlFor="od-pr">שכירות חודשית (₪)</label><input id="od-pr" className="in num" type="number" min={0} value={o.price} onChange={num("price")} /><small>0 = באתר יופיע ״מחיר לפי פנייה״</small></div>
             <div className="fld"><label htmlFor="od-mf">דמי ניהול (₪)</label><input id="od-mf" className="in num" type="number" min={0} value={o.mgmtFee} onChange={num("mgmtFee")} /></div>
             <div className="fld"><label htmlFor="od-fh">שעות חינם בחודש בחדר הישיבות</label><input id="od-fh" className="in num" type="number" min={0} max={200} value={o.freeHours} onChange={num("freeHours")} /></div>
             <div className="fld">
               <label htmlFor="od-hr">מחיר לשעה אחרי השעות החינם (₪)</label>
               <input id="od-hr" className="in num" type="number" min={0} value={o.hourRate} onChange={num("hourRate")} />
-              <small>ריק או 0 = שליש ממחיר החדר ל־3 שעות</small>
+              <small>0 = שליש ממחיר החדר ל־3 שעות</small>
             </div>
           </div>
-        </div>
-      </details>
-
-      <details className="det">
-        <summary>
-          <div><b>תיאור ומאפיינים</b><span>טקסט ומאפיינים שמוצגים באתר</span></div>
-        </summary>
-        <div className="inner">
-          <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
-            <div className="fld"><label htmlFor="od-dh">תיאור (עברית)</label><textarea id="od-dh" className="in" rows={3} value={o.descHe} onChange={(e) => set("descHe", e.target.value)} /></div>
-            <div className="fld"><label htmlFor="od-de">Description (English)</label><textarea id="od-de" className="in" dir="ltr" rows={3} value={o.descEn} onChange={(e) => set("descEn", e.target.value)} /></div>
-            <div className="fld"><label htmlFor="od-ah">מאפיינים (שורה לכל פריט)</label><textarea id="od-ah" className="in" rows={4} value={lines(o.amenitiesHe)} onChange={(e) => set("amenitiesHe", unlines(e.target.value))} /></div>
-            <div className="fld"><label htmlFor="od-ae">Amenities (one per line)</label><textarea id="od-ae" className="in" dir="ltr" rows={4} value={lines(o.amenitiesEn)} onChange={(e) => set("amenitiesEn", unlines(e.target.value))} /></div>
-          </div>
+          <label className="chk"><input type="checkbox" disabled={o.status === "unavailable"} checked={officeOnSite(o)} onChange={(e) => set("visible", e.target.checked)} />מוצג באתר</label>
         </div>
       </details>
 
@@ -217,22 +186,26 @@ export function OfficeEditor({ office, users, library }: { office: OfficeData; u
         </div>
       </details>
 
+      <details className="det">
+        <summary>
+          <div><b>שם, תיאור ומאפיינים</b><span>הטקסטים שמוצגים באתר</span></div>
+        </summary>
+        <div className="inner">
+          <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
+            <div className="fld"><label htmlFor="od-nh">שם (עברית)</label><input id="od-nh" className="in" value={o.nameHe} onChange={(e) => set("nameHe", e.target.value)} /></div>
+            <div className="fld"><label htmlFor="od-ne">Name (English)</label><input id="od-ne" className="in" dir="ltr" value={o.nameEn} onChange={(e) => set("nameEn", e.target.value)} /></div>
+            <div className="fld"><label htmlFor="od-dh">תיאור (עברית)</label><textarea id="od-dh" className="in" rows={3} value={o.descHe} onChange={(e) => set("descHe", e.target.value)} /></div>
+            <div className="fld"><label htmlFor="od-de">Description (English)</label><textarea id="od-de" className="in" dir="ltr" rows={3} value={o.descEn} onChange={(e) => set("descEn", e.target.value)} /></div>
+            <div className="fld"><label htmlFor="od-ah">מאפיינים (שורה לכל פריט)</label><LinesInput id="od-ah" value={o.amenitiesHe} onChange={(v) => set("amenitiesHe", v)} /></div>
+            <div className="fld"><label htmlFor="od-ae">Amenities (one per line)</label><LinesInput id="od-ae" dir="ltr" value={o.amenitiesEn} onChange={(v) => set("amenitiesEn", v)} /></div>
+          </div>
+        </div>
+      </details>
+
       <div className="sticky-save">
         <button type="button" className="btn b-p" disabled={busy} onClick={() => void save()}>שמירת המשרד</button>
         <button type="button" className="btn b-g" onClick={() => setO(office)}>ביטול שינויים</button>
       </div>
     </div>
-  );
-}
-
-export function AvailabilitySwitch({ id, on, label }: { id: string; on: boolean; label: string }) {
-  const { call, busy } = useRpc();
-  return (
-    <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <span style={{ fontSize: 12 }}>{label}</span>
-      <button type="button" role="switch" aria-checked={on} aria-label="זמינות המשרד" className="switch" disabled={busy} onClick={() => void call("admin_set_office_available", { p_office: id, p_on: !on }, on ? "המשרד הוסתר" : "המשרד זמין")}>
-        <i />
-      </button>
-    </span>
   );
 }

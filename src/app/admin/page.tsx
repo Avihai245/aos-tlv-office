@@ -39,6 +39,8 @@ export default async function Overview() {
   const offAvail = offs.filter((o) => o.status === "available").length;
   const offOcc = offs.filter((o) => o.status === "occupied").length;
 
+  const offUnset = offs.filter((o) => o.status === "unset").length;
+
   const memRows = mems.data ?? [];
   const ids = memRows.map((m) => m.user_id);
   const { data: memProfiles } = ids.length ? await supabase.from("profiles").select("id,name,email").in("id", ids) : { data: [] };
@@ -51,9 +53,10 @@ export default async function Overview() {
   const alerts = [
     { n: ptCount.count ?? 0, text: (n: number) => `${n} בקשות הזמנה ממתינות לתשלום`, href: "/admin/bookings?s=pending_payment", action: "לבדיקה" },
     { n: refunds.count ?? 0, text: (n: number) => `${n} החזרים ממתינים לטיפול`, href: "/admin/bookings", action: "להזמנות" },
-    { n: pending.length, text: (n: number) => `${n} בקשות הצטרפות למנוי ממתינות להפעלה`, href: "/admin", action: "להפעלה" },
+    { n: pending.length, text: (n: number) => `${n} בקשות הצטרפות למנוי ממתינות להפעלה`, href: "/admin#members", action: "להפעלה" },
     { n: tkCount.count ?? 0, text: (n: number) => `${n} קריאות שירות פתוחות`, href: "/admin/tickets", action: "לקריאות" },
     { n: newInq.count ?? 0, text: (n: number) => `${n} פניות חדשות`, href: "/admin/inquiries", action: "לפניות" },
+    { n: offUnset, text: (n: number) => (n === 1 ? "למשרד אחד עוד לא נקבע סטטוס" : `ל־${n} משרדים עוד לא נקבע סטטוס`), href: "/admin/offices", action: "לקביעה" },
   ].filter((a) => a.n > 0);
 
   const kpis: [string, string][] = [
@@ -104,7 +107,7 @@ export default async function Overview() {
         ))}
       </div>
 
-      <div className="card stack" style={{ marginBottom: 28 }}>
+      <div id="members" className="card stack" style={{ marginBottom: 28 }}>
         <div className="row" style={{ alignItems: "baseline" }}>
           <h2 style={{ fontSize: 19 }}>מנויי חדר ישיבות</h2>
           <span className="muted">{money(memRevenue)} לחודש</span>
