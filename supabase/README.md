@@ -62,7 +62,7 @@ Card details never pass through the site. While it is off, the site sends bookin
   (`RefundByTransactionId`) issues no document, so after a partial refund the credit document is issued separately.
 - **Page lifetime:** Cardcom closes the page 20 minutes after it is opened (Settings → 4 → 1, by language). Keep it at 20 or less: the time is held for 25.
   Paying again first closes the earlier page (`Interface/RevokeLowProfileDeal.aspx`, from Cardcom's older interface; not in the v11 reference).
-- **Phone:** when the account has no phone number, Cardcom's page is opened without its phone field (`UIDefinition.IsHideCardOwnerPhone`).
+- **Phone:** asked for on Cardcom's page (required, filled in when known) and saved to the booking and the account if they had none.
 - **Webhook:** Cardcom posts JSON from 82.80.227.17/29 and 82.80.222.124/29. The body is not used and the addresses are not checked, because every result is asked for again with `GetLpResult`.
 - **Turn on:** Edge Functions → Secrets: `CARDCOM_TERMINAL`, `CARDCOM_API_NAME`, and `CARDCOM_DOCUMENT=TaxInvoiceAndReceipt` if Cardcom should issue the invoice (needs its Documents module).
   Then `update private.switches set is_on = true where name = 'card_payment'`. Setting it back to `false` stops new payments; one already under way is still recorded.

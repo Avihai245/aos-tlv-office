@@ -105,6 +105,17 @@ begin
   return public.card_refund_close(p_refund, case when p_done then 'done' else 'failed' end, 'checked by hand');
 end $$;
 
+-- The phone number the customer gave on Cardcom's page: kept for the booking and the account when they have none. A number already there is not replaced.
+create or replace function public.card_phone_set(p_deal uuid, p_phone text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_phone text := left(trim(coalesce(p_phone, '')), 30); v_booking uuid; v_user uuid;
+begin
+  if length(regexp_replace(v_phone, '\D', '', 'g')) < 9 then return; end if;
+  select b.id, b.user_id into v_booking, v_user from private.card_deals d join public.bookings b on b.id = d.booking_id where d.id = p_deal;
+  update public.bookings set phone = v_phone where id = v_booking and coalesce(phone, '') = '';
+  update public.profiles set phone = v_phone where id = v_user and coalesce(phone, '') = '';
+end $$;
+
 create or replace function public.card_doc_set(p_deal uuid, p_type text, p_number bigint, p_url text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_tran text;
@@ -121,6 +132,6 @@ language sql stable security definer set search_path = '' as $$
    where p.id = p_payment and p.method = 'cardcom' and p.doc_number is not null and (p.user_id = p_user or private.is_admin_user(p_user)) $$;
 
 revoke all on function private.is_admin_user(uuid), public.card_payment_admin(uuid), public.card_charges(uuid, uuid), public.card_refund_open(uuid, uuid, boolean), public.card_refund_close(uuid, text, text, text, bigint),
-  public.card_refund_resolve(uuid, uuid, boolean), public.card_doc_set(uuid, text, bigint, text), public.card_doc(uuid, uuid) from public, anon, authenticated;
+  public.card_refund_resolve(uuid, uuid, boolean), public.card_phone_set(uuid, text), public.card_doc_set(uuid, text, bigint, text), public.card_doc(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.card_payment_admin(uuid), public.card_charges(uuid, uuid), public.card_refund_open(uuid, uuid, boolean), public.card_refund_close(uuid, text, text, text, bigint),
-  public.card_refund_resolve(uuid, uuid, boolean), public.card_doc_set(uuid, text, bigint, text), public.card_doc(uuid, uuid) to service_role;
+  public.card_refund_resolve(uuid, uuid, boolean), public.card_phone_set(uuid, text), public.card_doc_set(uuid, text, bigint, text), public.card_doc(uuid, uuid) to service_role;

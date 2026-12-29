@@ -94,6 +94,8 @@ async function settle(deal: string): Promise<State> {
   if (String(r.ReturnValue).toLowerCase() !== deal.toLowerCase() || r.Operation !== "ChargeOnly" || Number(t.CoinId) !== 1 || t.IsRefund === true || !t.TranzactionId) {
     throw new Error(`result does not match deal ${deal}, transaction ${t.TranzactionId}`);
   }
+  // Before the payment is recorded, so the office's email has the number. Without it the payment still counts.
+  await rpc("card_phone_set", { p_deal: deal, p_phone: String(r.UIValues?.CardOwnerPhone || t.CardOwnerPhone || "") }).catch((e) => console.error("phone", deal, String(e)));
   const out = await rpc("card_deal_settle", { p_deal: deal, p_tran: String(t.TranzactionId), p_amount: t.Amount });
   if (out.err) throw new Error(`settle ${deal}: ${out.err}`);
   await keepDocument(deal, r).catch((e) => console.error("document", deal, String(e)));
@@ -130,8 +132,8 @@ async function start(booking: string, user: string, lang: "he" | "en") {
     FailedRedirectUrl: back("failed"),
     CancelRedirectUrl: back("back"),
     WebHookUrl: `${env("SUPABASE_URL")}/functions/v1/cardcom?deal=${d.deal}`,
-    // The site does not ask for a phone number, so Cardcom's page does not either. The email is always known.
-    UIDefinition: { CardOwnerNameValue: d.name, CardOwnerEmailValue: d.email, ...(d.phone ? { CardOwnerPhoneValue: d.phone } : { IsHideCardOwnerPhone: true }) },
+    // The site does not hold customers up for a phone number: it is asked for here, with the card, and kept when the payment is recorded.
+    UIDefinition: { CardOwnerNameValue: d.name, CardOwnerPhoneValue: d.phone, CardOwnerEmailValue: d.email, IsCardOwnerPhoneRequired: true },
     ...(DOCUMENT && {
       Document: {
         DocumentTypeToCreate: DOCUMENT,
