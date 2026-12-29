@@ -39,8 +39,8 @@ customers, room editor (details, hours, prices and rules, photos), offices and t
 
 ## Not built yet
 
-Tenant area, invoices and saved cards in the account, landing pages and their marketing stats, realtime updates, payment and email providers.
-The booking flow ends in a request that staff confirm by hand (`confirm_unpaid` / `record_payment`).
+Tenant area, invoices and saved cards in the account, landing pages and their marketing stats, realtime updates.
+The booking flow ends in card payment through Cardcom once that is switched on (see Card payment in [supabase/README.md](supabase/README.md)); until then it ends in a request that staff confirm by hand (`confirm_unpaid` / `record_payment`).
 
 ## Deploy on AWS Amplify
 

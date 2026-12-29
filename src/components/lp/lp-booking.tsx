@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
+import { cardPaymentOn, payByCard, useCardPayment } from "@/lib/card-payment";
 import { addDays, dowOf, fmtLong, money, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import type { RoomCopy } from "@/lib/lp-copy";
 import { fetchSlots } from "@/lib/slots";
@@ -35,6 +36,7 @@ export function LpBooking({ lang, t, c, room, packages, cfg, today: renderedDay,
   const loc = he ? "he-IL" : "en-GB";
   const arrow = he ? "←" : "→";
   const { viewer, ready, signedIn } = useViewer();
+  const cardOn = useCardPayment();
   const [today, setToday] = useState(renderedDay);
   const member = !!viewer?.isMember;
 
@@ -138,6 +140,13 @@ export function LpBooking({ lang, t, c, room, packages, cfg, today: renderedDay,
         setStart(null);
         if (pkg) void loadPkg(pkg);
       }
+      return;
+    }
+    if (await cardPaymentOn()) {
+      const code = await payByCard(h.booking.id, lang);
+      if (!code) return; // on the way to the payment page
+      setBusy(false);
+      setErr(errText(code, lang, cfg.cancelHours));
       return;
     }
     const req = await supabase.rpc("request_booking", { p_booking: h.booking.id });
@@ -314,11 +323,10 @@ export function LpBooking({ lang, t, c, room, packages, cfg, today: renderedDay,
                 {viewer?.name || viewer?.email || ""}
                 {viewer?.email && viewer?.name ? ` · ${viewer.email}` : ""}
               </p>
-              <button type="button" className="lp-submit dark" disabled={busy} onClick={() => void book(uid)} data-cta="send_request">
-                {busy ? tr(lang, "רגע…", "One moment…") : c.submitReq}
+              <button type="button" className="lp-submit dark" disabled={busy || cardOn === null} onClick={() => void book(uid)} data-cta="send_request">
+                {busy || cardOn === null ? tr(lang, "רגע…", "One moment…") : cardOn ? `${tr(lang, "לתשלום ואישור ההזמנה", "Pay and confirm")} · ${total}` : c.submitReq}
               </button>
-              {/* True while payment is offline: sending the request charges nothing. Remove once online payment goes live. */}
-              <p className="lp-note">{tr(lang, "לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>
+              {cardOn !== null && <p className="lp-note">{cardOn ? tr(lang, "התשלום בעמוד מאובטח של קארדקום. ההזמנה מאושרת מיד לאחר התשלום.", "You pay on a secure Cardcom page. The booking is confirmed as soon as you pay.") : tr(lang, "לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>}
               {viewer && (
                 <button
                   type="button"

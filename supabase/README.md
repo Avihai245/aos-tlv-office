@@ -46,6 +46,26 @@ Further admins and tenant accounts are added from the back office (`/admin/team`
 ## Storage
 `site-images` is a public bucket for photos uploaded from the back office (5 MB, JPEG/PNG/WebP). Only admins can write to it.
 
+## Card payment (Cardcom)
+The Edge Function `functions/cardcom` (deploy with JWT verification off) opens Cardcom's hosted payment page for a booking and confirms the booking once it is paid.
+Card details never pass through the site. While it is off, the site sends booking requests exactly as before.
+- **Flow:** `create_hold` → `start` (keeps the time for at least 25 more minutes, `LowProfile/Create`) → the customer pays at Cardcom → webhook, and also the return to
+  `/booking/<ref>?pay=done` → `LowProfile/GetLpResult` → `card_deal_settle` → `record_payment`. The webhook and the return address are only a hint; what counts is `GetLpResult`.
+- **Never charged for nothing:** a payment that cannot become a confirmed booking (time taken meanwhile, cancelled, paid twice) is recorded, marked in the back office for a refund
+  and emailed to the office. Refunds are made by hand in Cardcom and then marked with "סימון ההחזר כבוצע".
+  If Cardcom issued an invoice, a full refund must cancel the document too (`Documents/CancelDoc`: refund and credit document together). Refunding only the transaction
+  (`RefundByTransactionId`) issues no document, so after a partial refund the credit document is issued separately.
+- **Page lifetime:** Cardcom closes the page 20 minutes after it is opened (Settings → 4 → 1, by language). Keep it at 20 or less: the time is held for 25.
+  Paying again first closes the earlier page (`Interface/RevokeLowProfileDeal.aspx`, from Cardcom's older interface; not in the v11 reference).
+- **Webhook:** Cardcom posts JSON from 82.80.227.17/29 and 82.80.222.124/29. The body is not used and the addresses are not checked, because every result is asked for again with `GetLpResult`.
+- **Turn on:** Edge Functions → Secrets: `CARDCOM_TERMINAL`, `CARDCOM_API_NAME`, and `CARDCOM_DOCUMENT=TaxInvoiceAndReceipt` if Cardcom should issue the invoice (needs its Documents module).
+  Then `update private.switches set is_on = true where name = 'card_payment'`. Setting it back to `false` stops new payments; one already under way is still recorded.
+- **Try it first:** once the two secrets are in and while the switch is still off, an administrator who is signed in on the site pays for a booking as a customer would.
+  Cardcom charges 5 ₪ for real, whatever the room costs, and the booking is confirmed; then refund it in Cardcom and cancel the booking. Other visitors see no change.
+  A Cardcom test company works too: its terminal and API name in the same secrets. `SITE_URL` changes where customers return to.
+- The API password is not needed and not stored.
+- Pages opened are in `private.card_deals`; Cardcom's transaction number is in `payments.ref` as `CC-<number>`.
+
 ## Ways to sign in
 The sign-in panel asks what is on and shows only that, so nothing needs a deploy to appear or disappear (`src/lib/auth-methods.ts`).
 - **Google**: on as soon as the provider is enabled in Auth → Providers → Google with a Client ID and secret. Authorized redirect URI in Google: `https://<project ref>.supabase.co/auth/v1/callback`. The site's address must be in Auth → URL Configuration → Redirect URLs. Hidden inside other apps' browsers (Instagram, Facebook), where Google refuses sign-in.
@@ -55,6 +75,6 @@ The sign-in panel asks what is on and shows only that, so nothing needs a deploy
 ## Before launch
 - Auth → SMTP: connect a real email provider (the built-in sender only reaches team members and is rate limited). Keep email confirmation on.
 - Auth → Providers → Google: add the Client ID/secret (see Ways to sign in).
-- Payment provider: webhook → server verifies signature → `record_payment` with the service role. Card forms must be the provider's hosted fields.
+- Card payment: see Card payment above.
 - Confirm prices (`rooms.price`, `price_half`, `price_day`) and VAT (`settings.tax_mode`, currently `none`) with the accountant.
 - The Supabase linter reports `*_security_definer_function_executable` warnings for the RPCs above. This is intentional: each one checks `auth.uid()` / `private.is_admin()` itself.

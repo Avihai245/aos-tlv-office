@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { AddToCalendar } from "@/components/booking-actions";
+import { PayBooking } from "@/components/pay-booking";
 import { getT, isLang, payText, statusText, tr } from "@/i18n";
 import { siteText } from "@/lib/contact";
 import { getSite, getViewer } from "@/lib/data";
@@ -15,8 +16,8 @@ const CHECK = "M20 6 9 17l-5-5";
 const CLOCK = "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 6v6l4 2";
 const X = "M18 6 6 18M6 6l12 12";
 
-export default async function BookingPage({ params }: PageProps<"/[lang]/booking/[ref]">) {
-  const { lang, ref } = await params;
+export default async function BookingPage({ params, searchParams }: PageProps<"/[lang]/booking/[ref]">) {
+  const [{ lang, ref }, { pay }] = await Promise.all([params, searchParams]);
   if (!isLang(lang)) notFound();
   const t = getT(lang);
   const [site, viewer] = await Promise.all([getSite(), getViewer()]);
@@ -56,7 +57,7 @@ export default async function BookingPage({ params }: PageProps<"/[lang]/booking
     confirmed: tr(lang, `נתראה ב${s.address}.`, `See you at ${s.address}.`),
     cancelled: b.pay === "refund_pending" ? tr(lang, "ההזמנה בוטלה וההחזר בטיפול.", "The booking was cancelled and the refund is being processed.") : tr(lang, "ההזמנה בוטלה.", "The booking was cancelled."),
     expired: tr(lang, "הבלוק שוחרר. אפשר לבחור מועד חדש.", "The block was released. You can choose a new time."),
-    hold: "",
+    hold: exp ? tr(lang, `הבלוק שמור עבורכם עד ${exp}. ההזמנה תאושר לאחר התשלום.`, `The block is held for you until ${exp}. The booking is confirmed once you pay.`) : "",
     released: "",
   };
   const title: Record<string, string> = { pending_payment: t.reqTitle, confirmed: t.confTitle, cancelled: t.cancTitle, expired: t.expTitle, hold: t.holdTitle, released: t.cancTitle };
@@ -82,6 +83,9 @@ export default async function BookingPage({ params }: PageProps<"/[lang]/booking
           </span>
           <h1 id="bk-page-h">{title[b.status]}</h1>
           <p>{body[b.status]}</p>
+          {b.status !== "confirmed" && b.pay !== "refund_pending" && b.pay !== "refunded" && (
+            <PayBooking id={b.id} lang={lang} t={t} total={Number(b.total)} payable={(b.status === "hold" || b.status === "pending_payment") && Number(b.total) > 0} back={typeof pay === "string" ? pay : null} />
+          )}
         </div>
         <dl>
           {lines.map(([k, v, ltr]) => (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
+import { payByCard, useCardPayment } from "@/lib/card-payment";
 import { x } from "@/i18n/extra";
 import { addDays, dowOf, fmtLong, fmtMonth, fmtShort, hm, keyOf, money, pad, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import { fetchQuote, fetchSlots } from "@/lib/slots";
@@ -76,6 +77,7 @@ export function BookingWidget({
   const arrow = he ? "←" : "→";
   const prevArrow = he ? "→" : "←";
   const { viewer, ready } = useViewer();
+  const cardOn = useCardPayment();
   const [today, setToday] = useState(renderedDay);
   const maxK = addDays(today, cfg.windowDays);
 
@@ -249,6 +251,14 @@ export function BookingWidget({
   async function sendRequest() {
     if (!hold) return;
     setBusy(true);
+    if (cardOn) {
+      const code = await payByCard(hold.id, lang);
+      if (!code) return; // on the way to the payment page
+      setBusy(false);
+      setCoErr(errText(code, lang, cfg.cancelHours));
+      if (code === "expired" || code === "nf") setPhase("dead");
+      return;
+    }
     const { data, error } = await supabase.rpc("request_booking", { p_booking: hold.id });
     setBusy(false);
     const res = (data ?? {}) as { err?: string; booking?: { id: string; ref: string } };
@@ -674,8 +684,9 @@ export function BookingWidget({
                     <div className="pay-box">
                       <b style={{ fontSize: 17 }}>{t.payMethods}</b>
                       <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, color: "var(--g1)" }}>
-                        <span style={{ fontWeight: 600, color: "var(--ink)" }}>{t.payOff}</span>{" "}
-                        {tr2(
+                        {cardOn === false && <span style={{ fontWeight: 600, color: "var(--ink)" }}>{t.payOff} </span>}
+                        {cardOn && tr2("התשלום מתבצע בעמוד מאובטח של קארדקום. ההזמנה מאושרת מיד לאחר התשלום.", "You pay on a secure Cardcom page. The booking is confirmed as soon as you pay.")}
+                        {cardOn === false && tr2(
                           `אפשר לשלוח בקשת הזמנה: הבלוק יישמר עבורכם ל־${cfg.requestHours} שעות וצוות AOS ייצור קשר להשלמת התשלום. ההזמנה מאושרת רק לאחר קבלת התשלום.`,
                           `Send a booking request: the block is held for ${cfg.requestHours} hours and the AOS team will contact you to complete payment. The booking is confirmed only once payment is received.`,
                         )}
@@ -690,18 +701,17 @@ export function BookingWidget({
                       <button type="button" className="link-btn" style={{ color: "var(--g1)", fontSize: 15 }} onClick={() => void cancelHold(3)}>
                         {t.cancelCo}
                       </button>
-                      <button type="button" className="btn btn-gold" onClick={() => void sendRequest()} disabled={busy}>
-                        {busy ? (
+                      <button type="button" className="btn btn-gold" onClick={() => void sendRequest()} disabled={busy || cardOn === null}>
+                        {busy || cardOn === null ? (
                           t.busyL
                         ) : (
                           <>
-                            {t.sendReq} · <span style={{ direction: "ltr", display: "inline-block" }}>{money(quote?.total ?? chosen?.total ?? 0)}</span>
+                            {cardOn ? tr2("לתשלום", "Pay") : t.sendReq} · <span style={{ direction: "ltr", display: "inline-block" }}>{money(quote?.total ?? chosen?.total ?? 0)}</span>
                           </>
                         )}
                       </button>
                     </div>
-                    {/* True while payment is offline: sending the request charges nothing. Remove once online payment goes live. */}
-                    <p style={{ margin: 0, fontSize: 14, color: "var(--g2)" }}>{tr2("לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>
+                    {cardOn === false && <p style={{ margin: 0, fontSize: 14, color: "var(--g2)" }}>{tr2("לא מתבצע חיוב כעת.", "You won't be charged now.")}</p>}
                   </>
                 )}
 
