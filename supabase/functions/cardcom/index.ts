@@ -130,7 +130,7 @@ async function start(booking: string, user: string, lang: "he" | "en") {
     FailedRedirectUrl: back("failed"),
     CancelRedirectUrl: back("back"),
     WebHookUrl: `${env("SUPABASE_URL")}/functions/v1/cardcom?deal=${d.deal}`,
-    UIDefinition: { CardOwnerNameValue: d.name, CardOwnerPhoneValue: d.phone, CardOwnerEmailValue: d.email, IsCardOwnerPhoneRequired: true },
+    UIDefinition: { CardOwnerNameValue: d.name, CardOwnerPhoneValue: d.phone, CardOwnerEmailValue: d.email, IsCardOwnerPhoneRequired: true, IsHideCardOwnerIdentityNumber: true },
     ...(DOCUMENT && {
       Document: {
         DocumentTypeToCreate: DOCUMENT,
