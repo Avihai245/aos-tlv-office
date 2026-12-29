@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BookingWidget } from "@/components/booking-widget";
+import { BookRoom } from "@/components/book-room";
 import { Faq } from "@/components/faq";
 import { JsonLd } from "@/components/json-ld";
 import { MembershipBanner } from "@/components/membership-banner";
@@ -16,7 +16,6 @@ import { breadcrumbSchema, faqSchema, graph, roomSchema } from "@/lib/schema";
 import { langUrl, pageMeta } from "@/lib/seo";
 import { featIntro, roomFeatures } from "@/lib/room-features";
 import { availability } from "@/lib/slots-server";
-import type { Slot } from "@/lib/types";
 import { isUuid, queryOf, roomPath } from "@/lib/urls";
 
 const I_U = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75";
@@ -68,10 +67,8 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
   const sRaw = Number(one(sp.s));
   const start = date && pkg && Number.isFinite(sRaw) ? sRaw : null;
 
-  const need = Array.from(new Set(["p3", ...(pkg ? [pkg] : [])]));
-  const lists = await Promise.all(need.map((p) => availability(room.id, today, 62, p)));
-  const initialSlots: Record<string, Slot[]> = Object.fromEntries(need.map((p, i) => [p, lists[i]]));
-  const av = availOf(initialSlots.p3, t, lang);
+  const lists = await Promise.all(packages.map((p) => availability(room.id, today, 62, p.id)));
+  const av = availOf(lists[Math.max(0, packages.findIndex((p) => p.id === "p3"))] ?? [], t, lang);
 
   const roomName = he ? room.nameHe : room.nameEn;
   const feats = roomFeatures(room, lang);
@@ -138,24 +135,19 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
           </p>
         </div>
         <div className="wrap" style={{ paddingTop: 20 }}>
-          <BookingWidget
+          <BookRoom
+            className="bk"
             lang={lang}
             t={t}
-            room={{ id: room.id, name: roomName, price: room.price, priceHalf: room.priceHalf, priceDay: room.priceDay, hours: room.hours }}
+            roomId={room.id}
             packages={packages}
-            cfg={{
-              windowDays: settings.windowDays,
-              holdMinutes: settings.holdMinutes,
-              requestHours: settings.requestHours,
-              cancelHours: settings.cancelHours,
-              taxMode: settings.taxMode,
-              taxPct: settings.taxPct,
-              memberDiscount: settings.memberDiscount,
-            }}
+            cfg={{ windowDays: settings.windowDays, requestHours: settings.requestHours, cancelHours: settings.cancelHours, taxMode: settings.taxMode }}
             today={today}
+            initialFree={lists.flat().filter((s) => s.state === "free")}
             initial={{ date, start, pkg }}
-            initialSlots={initialSlots}
-            roomHref={roomPath(lang, room)}
+            nextPath={roomPath(lang, room)}
+            source="web"
+            fromPrice={room.price}
           />
         </div>
 
