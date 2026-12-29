@@ -24,11 +24,10 @@ body { background: var(--paper) }
 .center-page h1 { font-size: 44px }
 .rm-gal h2, .rm-sec h2 { font-size: 28px }
 .bk-h3 { font-size: clamp(26px, 2.6vw, 34px) }
-.bk-head h2 { font-size: 24px }
 .doc h2 { font-size: 22px }
 
 /* Numerals and prices in the display serif */
-.num-d, .hp-price b, .hero-stats dt, .off-row .num, .rail .big b, .sum-box .tot dd, .mem-price b, .mem-sum .tot dd, .lp-facts dt, .acc-date b {
+.num-d, .hp-price b, .hero-stats dt, .off-row .num, .mem-price b, .mem-sum .tot dd, .lp-facts dt, .acc-date b {
   font-family: var(--font-display); font-weight: 500; letter-spacing: 0
 }
 
@@ -160,10 +159,6 @@ body { background: var(--paper) }
 .ftr-lang { border-color: rgba(220, 194, 143, 0.35) }
 
 /* Booking, membership and account pages */
-.bk { border-color: var(--line); border-radius: 24px; box-shadow: 0 40px 80px -56px rgba(60, 44, 15, 0.55) }
-.day.on { box-shadow: 0 10px 22px -14px rgba(15, 14, 12, 0.6) }
-.day.today { border-color: var(--gold-d) }
-.rail { background: radial-gradient(600px 300px at 100% 0%, rgba(196, 162, 101, 0.14), transparent 60%), var(--ink) }
 
 /* Accessibility button in brand colours, still a clearly marked round button */
 .a11y-fab { background: var(--ink); border: 2px solid var(--gold); color: #fff; box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.7) }

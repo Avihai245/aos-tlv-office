@@ -15,6 +15,7 @@ import "@/styles/base.css";
 import "@/styles/home.css";
 import "@/styles/booking.css";
 import "@/styles/luxe.css";
+import "@/styles/book.css";
 
 export const viewport: Viewport = { themeColor: "#fcfaf6", width: "device-width", initialScale: 1 };
 
