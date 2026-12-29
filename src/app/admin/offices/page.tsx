@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { OfficeCard } from "@/components/admin/office-card";
 import { OfficeEditor, type OfficeData } from "@/components/admin/office-editor";
 import { Page } from "@/components/admin/ui";

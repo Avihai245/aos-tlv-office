@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { OFFICE_STATUSES, officeOnSite } from "@/lib/admin-meta";
 import { imgSrc, money } from "@/lib/format";
 import { Notice, useRpc } from "./use-rpc";

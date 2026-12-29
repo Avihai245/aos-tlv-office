@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { BookingDrawer } from "@/components/admin/booking-drawer";
 import { Page, Seg, Tag, bookingTone } from "@/components/admin/ui";
 import { BOOKING_STATUS_FILTERS, bookingView, getRoomNames, money, type BookingRow } from "@/lib/admin";

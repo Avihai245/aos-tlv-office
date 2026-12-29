@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { BookingDrawer } from "@/components/admin/booking-drawer";
 import { BlockPanel, SlotPanel } from "@/components/admin/slot-panel";
 import { Dl, Drawer, Page, Seg } from "@/components/admin/ui";

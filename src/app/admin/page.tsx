@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { MemberActivate } from "@/components/admin/member-activate";
 import { Tag, bookingTone } from "@/components/admin/ui";
 import { BookingRow, bookingView, getRoomNames, money, nowMs, weekOccupancy } from "@/lib/admin";

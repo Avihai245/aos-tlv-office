@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { Page, Tag } from "@/components/admin/ui";
 import { bookingView } from "@/lib/admin";
 import { fmtMonth, money, nowIL, parseKey } from "@/lib/format";
