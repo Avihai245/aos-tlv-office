@@ -8,6 +8,7 @@ import { SITE_URL } from "@/lib/seo";
 import "@/styles/base.css";
 import "@/styles/lp.css";
 import "@/styles/luxe.css";
+import "@/styles/book.css";
 import "@/styles/lp-room.css";
 
 export const viewport: Viewport = { themeColor: "#0f0e0c", width: "device-width", initialScale: 1 };

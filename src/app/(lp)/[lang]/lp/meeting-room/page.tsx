@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { preload } from "react-dom";
+import { BookRoom } from "@/components/book-room";
 import { HeroVideo } from "@/components/hero-client";
-import { LpBooking } from "@/components/lp/lp-booking";
 import { LpFooter, LpHeader, otherLangHref } from "@/components/lp/lp-chrome";
 import { LpStickyBar } from "@/components/lp/lp-sticky-bar";
 import { LpTracker } from "@/components/lp/lp-tracker";
@@ -64,7 +64,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   const picked = pkg && /^\d{4}-\d{2}-\d{2}$/.test(one(sp.d)) && /^\d{1,2}(\.5)?$/.test(one(sp.s));
   const initial = picked ? { pkg, date: one(sp.d), start: Number(one(sp.s)) } : { pkg: null, date: null, start: null };
 
-  const initialSlots = room ? await availability(room.id, today, 14, initial.pkg ?? "p3") : [];
+  const initialFree = room ? (await Promise.all(packages.map((p) => availability(room.id, today, 62, p.id)))).flat().filter((x) => x.state === "free") : [];
 
   const sub = c.sub.replace("{cap}", String(room?.capacity ?? 10));
   const gallery = (room?.images ?? []).slice(0, 4).map((g) => ({ src: imgSrc(g.src), alt: (he ? g.he : g.en) || c.bookT, title: SHOT_TITLES[g.src]?.[he ? 0 : 1] ?? ((he ? g.he : g.en) || c.bookT) }));
@@ -139,17 +139,18 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
               <p className="sub">{sub}</p>
             </div>
             {room ? (
-              <LpBooking
+              <BookRoom
+                className="lp-book"
                 lang={lang}
                 t={t}
-                c={c}
-                room={{ id: room.id, price: room.price, priceHalf: room.priceHalf, priceDay: room.priceDay, hours: room.hours }}
+                roomId={room.id}
                 packages={packages}
-                cfg={{ cancelHours: settings.cancelHours, requestHours: settings.requestHours, taxMode: settings.taxMode, memberDiscount: settings.memberDiscount }}
+                cfg={{ windowDays: settings.windowDays, requestHours: settings.requestHours, cancelHours: settings.cancelHours, taxMode: settings.taxMode }}
                 today={today}
-                initialSlots={initialSlots}
+                initialFree={initialFree}
                 initial={initial}
                 nextPath={`/${lang}/lp/meeting-room`}
+                source="lp-room"
               />
             ) : (
               <div id="book" className="lp-book">
