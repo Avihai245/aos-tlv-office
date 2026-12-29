@@ -261,8 +261,8 @@
   {
    "hHe": "אישור הזמנה",
    "hEn": "Confirmation",
-   "pHe": "ההזמנה מאושרת רק לאחר אימות התשלום. בזמן ההזמנה הבלוק נשמר עבורכם ל־{holdMinutes} דקות, ובקשת הזמנה שנשלחה נשמרת ל־{requestHours} שעות.",
-   "pEn": "A booking is confirmed only after payment is verified. During checkout the block is held for {holdMinutes} minutes; a submitted request is held for {requestHours} hours."
+   "pHe": "ההזמנה מאושרת רק לאחר אימות התשלום. בזמן ההזמנה השעות נשמרות עבורכם ל־{holdMinutes} דקות, ובקשת הזמנה שנשלחה נשמרת ל־{requestHours} שעות.",
+   "pEn": "A booking is confirmed only after payment is verified. During checkout your hours are held for {holdMinutes} minutes; a submitted request is held for {requestHours} hours."
   },
   {
    "hHe": "ביטול",

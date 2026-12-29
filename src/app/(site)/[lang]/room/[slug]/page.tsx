@@ -83,7 +83,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
   ];
   const rules = [
     { k: tr(lang, "3 שעות, חצי יום או יום מלא", "3 hours, half day or full day"), v: tr(lang, "3 שעות או 5 שעות (חצי יום), עם שעת התחלה לבחירתכם בכל חצי שעה, או יום מלא 09:00–18:00.", "3 hours or 5 hours (half day), starting on any half hour you like, or a full day 09:00–18:00.") },
-    { k: tr(lang, "אישור לאחר תשלום", "Confirmed after payment"), v: tr(lang, `הבלוק נשמר ל־${settings.holdMinutes} דקות בזמן ההזמנה.`, `The block is held for ${settings.holdMinutes} minutes while you book.`) },
+    { k: tr(lang, "אישור לאחר תשלום", "Confirmed after payment"), v: tr(lang, `השעות נשמרות לכם ל־${settings.holdMinutes} דקות בזמן ההזמנה.`, `Your hours are held for ${settings.holdMinutes} minutes while you book.`) },
     { k: tr(lang, "ביטול", "Cancellation"), v: tr(lang, `עד ${settings.cancelHours} שעות לפני הפגישה, מהחשבון שלכם.`, `Up to ${settings.cancelHours} hours before, from your account.`) },
   ];
   const faqs = buildFaqs(lang, { room, offices: site.offices, settings });

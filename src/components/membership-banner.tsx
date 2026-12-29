@@ -35,8 +35,8 @@ export function MembershipBanner({
     rp > 0
       ? tr(
           lang,
-          `בלוק של 3 שעות: ${money(rp - save)} במקום ${money(rp)}. חוסכים ${money(save)} בכל הזמנה.`,
-          `A 3-hour block: ${money(rp - save)} instead of ${money(rp)}. Save ${money(save)} every time.`,
+          `פגישה של 3 שעות: ${money(rp - save)} במקום ${money(rp)}. חוסכים ${money(save)} בכל הזמנה.`,
+          `A 3-hour meeting: ${money(rp - save)} instead of ${money(rp)}. Save ${money(save)} every time.`,
         )
       : "";
   const until = viewer?.memberUntil ? fmtDate(viewer.memberUntil, lang, { day: "numeric", month: "long", year: "numeric" }) : "";

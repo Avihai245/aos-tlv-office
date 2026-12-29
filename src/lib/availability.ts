@@ -40,13 +40,13 @@ export function heroDates(slots: Slot[], t: Dict, lang: Lang, hrefOf: (day: stri
   const out: { href: string; dow: string; day: string; sub: string; aria: string }[] = [];
   for (const [day, list] of freeByDay(slots)) {
     if (out.length >= max) break;
-    const n = apart(list).length;
+    const from = hm(list[0].start);
     out.push({
       href: hrefOf(day),
       dow: day === today ? t.today : day === addDays(today, 1) ? t.tomorrow : fmtDow(day, lang),
       day: fmtDayMonth(day, lang),
-      sub: `${n} ${n === 1 ? t.free1 : t.freeN}`,
-      aria: `${fmtLong(day, lang)} · ${n} ${t.freeN}`,
+      sub: lang === "he" ? `מ־${from}` : `from ${from}`,
+      aria: `${fmtLong(day, lang)} · ${t.free1} ${lang === "he" ? `מ־${from}` : `from ${from}`}`,
     });
   }
   return out;
