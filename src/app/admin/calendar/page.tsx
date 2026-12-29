@@ -24,7 +24,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
   const anchor = /^\d{4}-\d{2}-\d{2}$/.test(one(sp.d)) ? one(sp.d) : now.key;
   const supabase = await createClient();
 
-  const { data: roomRows } = await supabase.from("rooms").select("id,name_he,price,sort_order").order("sort_order");
+  const { data: roomRows } = await supabase.from("rooms").select("id,name_he,sort_order").order("sort_order");
   const rooms = roomRows ?? [];
   const room = rooms.find((r) => r.id === one(sp.r)) ?? rooms[0];
   if (!room) {
@@ -108,6 +108,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
           {rooms.length > 1 && (
             <Seg items={rooms.map((r) => ({ label: r.name_he, href: href({ r: r.id }), on: r.id === room.id }))} />
           )}
+          <Link href="/admin/room/hours#blocks" className="btn b-s">
+            חסימת תאריכים
+          </Link>
           <Seg
             items={[
               ["day", "יום"],
@@ -175,7 +178,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
       {slotSel && dayHours && (
         <Drawer closeHref={closeHref} kicker="בלוק פנוי" title={`${fmtShort(slotSel.date, "he")} · ${hm(slotSel.start)}–${hm(slotSel.end)}`}>
           <Dl rows={[["חדר", room.name_he], ["תאריך", fmtLong(slotSel.date, "he")], ["שעות", range(slotSel.start, slotSel.end)]]} />
-          <SlotPanel roomId={room.id} date={slotSel.date} start={slotSel.start} end={slotSel.end} dayOpen={dayHours.open} dayClose={dayHours.close} price={Number(room.price)} packages={packages} closeHref={closeHref} />
+          <SlotPanel roomId={room.id} date={slotSel.date} start={slotSel.start} end={slotSel.end} dayOpen={dayHours.open} dayClose={dayHours.close} packages={packages} closeHref={closeHref} />
         </Drawer>
       )}
       {block && (

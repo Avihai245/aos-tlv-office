@@ -70,3 +70,10 @@ export async function weekOccupancy(rows: Pick<BookingRow, "starts_at" | "ends_a
 }
 
 export { money, nowMs };
+
+/** The meeting room the back office manages (the first one), read fresh. */
+export async function getAdminRoom() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("rooms").select("*").order("sort_order").limit(1).maybeSingle();
+  return data;
+}

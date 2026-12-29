@@ -23,3 +23,14 @@ const SOURCES: Record<string, string> = {
 };
 export const sourceLabel = (s: string | null | undefined) => (s ? SOURCES[s] ?? s : "לא ידוע");
 export const isLandingSource = (s: string | null | undefined) => !!s && s.startsWith("lp-");
+
+/** Office statuses in the order staff meet them: [status, label, tag tone, what it means on the site]. */
+export const OFFICE_STATUSES: [string, string, "ok" | "warn" | "n", string][] = [
+  ["available", "פנוי", "ok", "מוצג באתר ופתוח לפניות"],
+  ["reserved", "שמור", "warn", "מוצג באתר כשמור, בלי פניות"],
+  ["occupied", "מאוכלס", "n", "מוצג באתר כמאוכלס, בלי פניות"],
+  ["unavailable", "לא להשכרה", "n", "לא מוצג באתר"],
+  ["unset", "טרם הוגדר", "warn", "מוצג באתר ופתוח לפניות, עם הכיתוב ״זמינות בבירור״"],
+];
+/** The same rule the public catalogue uses (loadSite in data.ts). */
+export const officeOnSite = (o: { status: string; visible: boolean }) => o.visible && o.status !== "unavailable";

@@ -54,7 +54,7 @@ export default async function Tenants({ searchParams }: PageProps<"/admin/tenant
           <Link href={`/admin/tenants?m=${shift(month, 1)}`} className="btn b-s" aria-label="חודש הבא">‹</Link>
         </div>
       }
-      lead={`שעות החינם והמחיר לשעה נקבעים לכל משרד בלשונית ״משרדים״. דייר מתחבר לאזור השוכרים באתר עם החשבון שמשויך למשרד.`}
+      lead={`שעות החינם והמחיר לשעה נקבעים לכל משרד ב״כל המשרדים״, בעריכת המשרד. דייר מתחבר לאזור השוכרים באתר עם החשבון שמשויך למשרד.`}
     >
       <div className="tbl-wrap" style={{ marginBottom: 20 }}>
         <table className="tbl">
@@ -91,7 +91,7 @@ export default async function Tenants({ searchParams }: PageProps<"/admin/tenant
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="empty">אין עדיין משרדים עם שוכרים. אפשר לשייך דיירים בלשונית ״משרדים״.</p>}
+        {rows.length === 0 && <p className="empty">אין עדיין משרדים עם שוכרים. אפשר לשייך דיירים ב״כל המשרדים״, בעריכת המשרד.</p>}
       </div>
 
       <div className="grid-2">

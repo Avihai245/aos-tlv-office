@@ -35,7 +35,8 @@ Home, meeting room with booking, booking status, offices list and office page, m
 privacy, terms and accessibility statement.
 
 Back office (`/admin`, Hebrew only, admins only): overview, calendar (day, week, month) with manual bookings and blocks, bookings and payments,
-customers, room editor (details, hours, prices and rules, photos), offices and tenants, tenant usage, service tickets, enquiries, admin team, settings and audit log.
+customers, the room in four screens (`/admin/room` prices, `hours` with date blocks, `rules` with membership and VAT, `details` with photos),
+offices board (status and visibility change on the card) and editor, tenants, tenant usage, service tickets, enquiries, admin team, settings and audit log.
 
 ## Not built yet
 

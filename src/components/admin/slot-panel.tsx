@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { hm, money } from "@/lib/format";
+import { fetchQuote } from "@/lib/slots";
 import { Notice, useRpc } from "./use-rpc";
 
 export type PkgOption = { id: string; name: string; hours: number; starts: number[] };
@@ -14,7 +15,6 @@ export function SlotPanel({
   end,
   dayOpen,
   dayClose,
-  price,
   packages,
   closeHref,
 }: {
@@ -24,14 +24,24 @@ export function SlotPanel({
   end: number;
   dayOpen: number;
   dayClose: number;
-  price: number;
   packages: PkgOption[];
   closeHref: string;
 }) {
-  const { call, busy, err, msg, router } = useRpc();
+  const { call, supabase, busy, err, msg, router } = useRpc();
   const options = packages.filter((p) => p.starts.includes(start));
   const [pkg, setPkg] = useState(options.find((p) => p.hours === end - start)?.id ?? options[0]?.id ?? "p3");
   const chosen = options.find((p) => p.id === pkg);
+  const hours = chosen?.hours ?? 3;
+  // What the booking will really be recorded at: the package, special dates, discounts and VAT, as the database computes them.
+  const [quote, setQuote] = useState<{ hours: number; total: number } | null>(null);
+  useEffect(() => {
+    let on = true;
+    void fetchQuote(supabase, roomId, date, start, start + hours).then((q) => on && setQuote(q && { hours, total: q.total }));
+    return () => {
+      on = false;
+    };
+  }, [supabase, roomId, date, start, hours]);
+  const price = quote?.hours === hours ? quote.total : 0;
   const [f, setF] = useState({ name: "", email: "", phone: "", note: "", paid: false, reason: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((s) => ({ ...s, [k]: k === "paid" ? e.target.checked : e.target.value }));
   const close = () => router.push(closeHref, { scroll: false });
@@ -46,7 +56,7 @@ export function SlotPanel({
           e.preventDefault();
           void call(
             "admin_create_booking",
-            { p_room: roomId, p_date: date, p_start: start, p_end: start + (chosen?.hours ?? 3), p_name: f.name, p_email: f.email, p_phone: f.phone, p_paid: f.paid, p_note: f.note },
+            { p_room: roomId, p_date: date, p_start: start, p_end: start + hours, p_name: f.name, p_email: f.email, p_phone: f.phone, p_paid: f.paid, p_note: f.note },
             "ההזמנה נוצרה",
             close,
           );

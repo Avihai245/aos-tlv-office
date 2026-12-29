@@ -2,24 +2,40 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export type Badges = { bookings: number; tickets: number; inquiries: number };
 
-const ITEMS: { href: string; label: string; sub?: boolean; group?: string; badge?: keyof Badges }[] = [
-  { href: "/admin", label: "סקירה" },
-  { href: "", label: "חדר הישיבות", group: "grp" },
-  { href: "/admin/room", label: "פרטי החדר ותמחור", sub: true },
-  { href: "/admin/calendar", label: "יומן", sub: true },
-  { href: "/admin/bookings", label: "הזמנות", sub: true, badge: "bookings" },
-  { href: "/admin/customers", label: "לקוחות החדר", sub: true },
-  { href: "/admin/offices", label: "משרדים" },
-  { href: "/admin/tenants", label: "שוכרים" },
-  { href: "/admin/tickets", label: "קריאות שירות", sub: true, badge: "tickets" },
-  { href: "/admin/inquiries", label: "פניות", badge: "inquiries" },
-  { href: "/admin/marketing", label: "שיווק ודפי נחיתה" },
-  { href: "/admin/team", label: "צוות ניהול" },
-  { href: "/admin/settings", label: "תוכן והגדרות" },
+type Item = { href: string; label: string; badge?: keyof Badges };
+const GROUPS: { title?: string; items: Item[] }[] = [
+  { items: [{ href: "/admin", label: "סקירה" }] },
+  {
+    title: "חדר הישיבות",
+    items: [
+      { href: "/admin/calendar", label: "יומן" },
+      { href: "/admin/bookings", label: "הזמנות", badge: "bookings" },
+      { href: "/admin/room", label: "מחירים, שעות והגדרות" },
+      { href: "/admin/customers", label: "לקוחות החדר" },
+    ],
+  },
+  {
+    title: "משרדים",
+    items: [
+      { href: "/admin/offices", label: "כל המשרדים" },
+      { href: "/admin/tenants", label: "שוכרים ושעות" },
+      { href: "/admin/tickets", label: "קריאות שירות", badge: "tickets" },
+    ],
+  },
+  {
+    title: "כללי",
+    items: [
+      { href: "/admin/inquiries", label: "פניות", badge: "inquiries" },
+      { href: "/admin/marketing", label: "שיווק ודפי נחיתה" },
+      { href: "/admin/team", label: "צוות ניהול" },
+      { href: "/admin/settings", label: "תוכן והגדרות" },
+    ],
+  },
 ];
 
 const current = (path: string, href: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(href + "/"));
@@ -31,6 +47,33 @@ export function AdminSide({ email, badges }: { email: string; badges: Badges }) 
     await createClient().auth.signOut();
     router.refresh();
   };
+  const [open, setOpen] = useState(false);
+  const here = GROUPS.flatMap((g) => g.items).find((i) => current(path, i.href));
+  const waiting = badges.bookings + badges.tickets + badges.inquiries;
+  const links = GROUPS.map((g) => (
+    <div key={g.title ?? "top"} className="set">
+      {g.title && <div className="grp">{g.title}</div>}
+      {g.items.map((i) => (
+        <Link key={i.href} href={i.href} aria-current={current(path, i.href) ? "page" : undefined} onClick={() => setOpen(false)}>
+          {i.label}
+          {i.badge && badges[i.badge] > 0 && <span className="badge">{badges[i.badge]}</span>}
+        </Link>
+      ))}
+    </div>
+  ));
+  const me = (
+    <div className="me">
+      <span>{email}</span>
+      <div>
+        <a href="/he" target="_blank" rel="noopener">
+          לאתר ↗
+        </a>
+        <button type="button" onClick={out}>
+          יציאה
+        </button>
+      </div>
+    </div>
+  );
   return (
     <>
       <aside className="adm-side" aria-label="ניווט ניהול">
@@ -38,54 +81,28 @@ export function AdminSide({ email, badges }: { email: string; badges: Badges }) 
           <span className="adm-logo">AOS</span>
           <span className="adm-chip">ADMIN</span>
         </div>
-        <nav className="adm-nav">
-          {ITEMS.map((i) =>
-            i.group ? (
-              <div key={i.label} className="grp">
-                {i.label}
-              </div>
-            ) : (
-              <Link key={i.href} href={i.href} className={i.sub ? "sub" : undefined} aria-current={current(path, i.href) ? "page" : undefined}>
-                {i.label}
-                {i.badge && badges[i.badge] > 0 && <span className="badge">{badges[i.badge]}</span>}
-              </Link>
-            ),
-          )}
-        </nav>
-        <div className="me">
-          <span>{email}</span>
-          <div>
-            <a href="/he" target="_blank" rel="noopener">
-              לאתר ↗
-            </a>
-            <button type="button" onClick={out}>
-              יציאה
-            </button>
-          </div>
-        </div>
+        <nav className="adm-nav">{links}</nav>
+        {me}
       </aside>
       <header className="adm-top">
         <div className="adm-topbar">
           <span className="adm-logo" style={{ fontSize: 22, letterSpacing: "0.3em" }}>
             AOS
           </span>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <a href="/he" target="_blank" rel="noopener" style={{ color: "#fff", fontSize: 14 }}>
-              לאתר ↗
-            </a>
-            <button type="button" onClick={out} style={{ height: 36, padding: "0 12px", border: "1px solid rgba(255,255,255,.2)", borderRadius: 10, background: "transparent", color: "#fff", cursor: "pointer" }}>
-              יציאה
-            </button>
-          </div>
+          <b>{here?.label}</b>
+          <button type="button" className="adm-menu" aria-expanded={open} aria-controls="adm-sheet" onClick={() => setOpen(!open)}>
+            {open ? "סגירה" : "תפריט"}
+            {!open && waiting > 0 && <span className="badge">{waiting}</span>}
+          </button>
         </div>
-        <nav aria-label="ניווט ניהול" className="adm-topnav">
-          {ITEMS.filter((i) => !i.group).map((i) => (
-            <Link key={i.href} href={i.href} aria-current={current(path, i.href) ? "page" : undefined}>
-              {i.label}
-              {i.badge && badges[i.badge] > 0 && <span className="badge" style={{ background: "#c3a46a", color: "#111214", borderRadius: 999, padding: "0 6px", fontSize: 11, fontWeight: 700 }}>{badges[i.badge]}</span>}
-            </Link>
-          ))}
-        </nav>
+        {open && (
+          <div id="adm-sheet" className="adm-sheet">
+            <nav className="adm-nav" aria-label="ניווט ניהול">
+              {links}
+            </nav>
+            {me}
+          </div>
+        )}
       </header>
     </>
   );
