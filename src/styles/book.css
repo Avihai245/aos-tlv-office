@@ -2,8 +2,8 @@
 .bq { container-type: inline-size; scroll-margin-top: 84px }
 .bq h2 { margin: 0; font-size: 25px; line-height: 1.2 }
 .bk { border: 1px solid var(--line); border-radius: 24px; background: #fff; box-shadow: 0 30px 70px -48px rgba(17, 18, 20, 0.55); padding: 20px 16px; display: flex; flex-direction: column; gap: 18px }
-.bq-pick, .bq-details, .bq-side, .bq-go, .bq form { display: flex; flex-direction: column; gap: 18px; min-width: 0 }
-.bq-go, .bq form { gap: 10px }
+.bq-pick, .bq-details, .bq-side, .bq-go { display: flex; flex-direction: column; gap: 18px; min-width: 0 }
+.bq-go { gap: 10px }
 .bq p { margin: 0 }
 
 .bq-lbl { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 4px; font-size: 17px }
