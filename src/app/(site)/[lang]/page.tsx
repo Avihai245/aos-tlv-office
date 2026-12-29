@@ -163,7 +163,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               {[
                 { v: String(offices.length), k: tr(lang, "משרדים פרטיים", "private offices") },
                 { v: room ? String(room.capacity) : "—", k: tr(lang, "משתתפים בחדר הישיבות", "meeting-room seats") },
-                { v: "3", k: tr(lang, "שעות בכל בלוק", "hours per block") },
+                { v: "3", k: tr(lang, "שעות ומעלה לכל פגישה", "hours or more per meeting") },
               ].map((x) => (
                 <div key={x.k}>
                   <dt>{x.v}</dt>

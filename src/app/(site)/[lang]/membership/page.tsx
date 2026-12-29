@@ -91,8 +91,8 @@ export default async function Membership({ params }: PageProps<"/[lang]/membersh
             q: tr(lang, "מתי המנוי משתלם?", "When does the membership pay off?"),
             a: tr(
               lang,
-              `ההנחה על בלוק של 3 שעות היא ${money(save)}, כך שהמנוי משתלם החל מ־${breakEven} הזמנות בחודש.`,
-              `The discount on a 3-hour block is ${money(save)}, so the membership pays off from ${breakEven} bookings a month.`,
+              `ההנחה על פגישה של 3 שעות היא ${money(save)}, כך שהמנוי משתלם החל מ־${breakEven} הזמנות בחודש.`,
+              `The discount on a 3-hour meeting is ${money(save)}, so the membership pays off from ${breakEven} bookings a month.`,
             ),
           },
         ]
