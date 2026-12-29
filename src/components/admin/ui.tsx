@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 
 export type TagTone = "ok" | "warn" | "n" | "bad";
 

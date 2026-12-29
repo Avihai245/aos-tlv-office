@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { Page } from "@/components/admin/ui";
 import { money, nowMs } from "@/lib/admin";
 import { sourceLabel } from "@/lib/admin-meta";

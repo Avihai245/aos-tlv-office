@@ -227,8 +227,6 @@ textarea.in { padding: 10px 12px; resize: vertical; line-height: 1.5 }
   .adm .b-sm { min-height: 40px }
   .adm-main { padding-top: 18px }
 }
-.adm-load { display: grid; gap: 16px; padding-top: 8px }
-.adm-load i { display: block; height: 120px; border-radius: 14px; background: #e9eaec; animation: admPulse 1.2s ease-in-out infinite alternate }
-.adm-load i:first-child { height: 36px; width: min(260px, 60%) }
-@keyframes admPulse { from { opacity: 0.55 } to { opacity: 1 } }
-@media (prefers-reduced-motion: reduce) { .adm-load i { animation: none } }
+/* Progress bar while a page loads; it waits a moment, so quick pages do not flash it */
+.link-wait { position: fixed; top: 0; right: 0; left: 0; z-index: 60; height: 3px; background: #c3a46a; transform-origin: right; animation: admWait 6s 0.15s cubic-bezier(0.1, 0.7, 0.2, 1) both }
+@keyframes admWait { from { transform: scaleX(0) } to { transform: scaleX(0.95) } }

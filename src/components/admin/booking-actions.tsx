@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { useState } from "react";
 import { money } from "@/lib/format";
 import { Notice, useRpc } from "./use-rpc";

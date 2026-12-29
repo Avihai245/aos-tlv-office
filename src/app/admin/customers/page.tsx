@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { CustomerForm } from "@/components/admin/customer-form";
 import { Dl, Drawer, Page, Seg, Tag, bookingTone } from "@/components/admin/ui";
 import { payText, statusText } from "@/i18n";

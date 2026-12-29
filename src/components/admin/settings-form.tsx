@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/admin/link";
 import { useState } from "react";
 import type { SiteContent } from "@/lib/types";
 import { Notice, useRpc, useSynced } from "./use-rpc";
