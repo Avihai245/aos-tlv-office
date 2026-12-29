@@ -130,13 +130,14 @@ async function start(booking: string, user: string, lang: "he" | "en") {
     FailedRedirectUrl: back("failed"),
     CancelRedirectUrl: back("back"),
     WebHookUrl: `${env("SUPABASE_URL")}/functions/v1/cardcom?deal=${d.deal}`,
-    UIDefinition: { CardOwnerNameValue: d.name, CardOwnerPhoneValue: d.phone, CardOwnerEmailValue: d.email, IsCardOwnerPhoneRequired: true, IsHideCardOwnerIdentityNumber: true },
+    // The site does not ask for a phone number, so Cardcom's page does not either. The email is always known.
+    UIDefinition: { CardOwnerNameValue: d.name, CardOwnerEmailValue: d.email, ...(d.phone ? { CardOwnerPhoneValue: d.phone } : { IsHideCardOwnerPhone: true }) },
     ...(DOCUMENT && {
       Document: {
         DocumentTypeToCreate: DOCUMENT,
         Name: d.company || d.name || d.email,
         Email: d.email,
-        Mobile: d.phone,
+        ...(d.phone && { Mobile: d.phone }),
         IsSendByEmail: true,
         Language: lang,
         ExternalId: d.deal,
