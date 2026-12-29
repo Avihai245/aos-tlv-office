@@ -43,6 +43,7 @@ export function AuthPanel({
   onSuccess,
   start = "in",
   afterEmail,
+  askPhone = true,
 }: {
   lang: Lang;
   t: Dict;
@@ -55,6 +56,8 @@ export function AuthPanel({
   start?: Mode;
   /** added to the "check your email" note, e.g. that the link brings the visitor back to the chosen slot */
   afterEmail?: string;
+  /** whether someone new is asked for a phone number; booking the meeting room asks for it later */
+  askPhone?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>(start);
   const [ways, setWays] = useState<AuthMethods | null>(null);
@@ -145,11 +148,11 @@ export function AuthPanel({
   const saveDetails = () =>
     run(async () => {
       if (!f.name.trim()) return setErr(text("name"));
-      if (!phoneOk(f.phone)) return setErr(text("phone"));
+      if (askPhone && !phoneOk(f.phone)) return setErr(text("phone"));
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
       if (!data.user) return go("code");
-      const { error } = await supabase.from("profiles").update({ name: f.name.trim().slice(0, 80), phone: f.phone.trim() }).eq("id", data.user.id);
+      const { error } = await supabase.from("profiles").update({ name: f.name.trim().slice(0, 80), ...(askPhone && { phone: f.phone.trim() }) }).eq("id", data.user.id);
       if (error) return setErr(text("gen"));
       onSuccess();
     });
@@ -164,7 +167,7 @@ export function AuthPanel({
     if (!emailOk(email)) return setErr(text("email"));
     if (mode === "up") {
       if (!f.name.trim()) return setErr(text("name"));
-      if (!phoneOk(f.phone)) return setErr(text("phone"));
+      if (askPhone && !phoneOk(f.phone)) return setErr(text("phone"));
     }
     if (mode !== "forgot" && f.pw.length < 8 && mode === "up") return setErr(text("weak"));
     if (mode === "in" && !f.pw) return setErr(text("bad"));
@@ -213,14 +216,16 @@ export function AuthPanel({
   );
   const contactFields = (
     <>
-      <div className="field">
+      <div className={askPhone ? "field" : "field full"}>
         <label htmlFor={`${idp}-name`}>{t.fName}</label>
         <input id={`${idp}-name`} className="input" autoComplete="name" value={f.name} onChange={set("name")} />
       </div>
-      <div className="field">
-        <label htmlFor={`${idp}-phone`}>{t.fPhone}</label>
-        <input id={`${idp}-phone`} className="input ltr-in" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" value={f.phone} onChange={set("phone")} />
-      </div>
+      {askPhone && (
+        <div className="field">
+          <label htmlFor={`${idp}-phone`}>{t.fPhone}</label>
+          <input id={`${idp}-phone`} className="input ltr-in" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" value={f.phone} onChange={set("phone")} />
+        </div>
+      )}
     </>
   );
   const label = { in: t.doIn, up: t.doUp, forgot: x("resetSend", lang), code: x("codeSend", lang), verify: x("codeDo", lang), details: x("goOn", lang) }[mode];
@@ -251,7 +256,7 @@ export function AuthPanel({
         </div>
       )}
       {mode === "forgot" && <b style={{ fontSize: 18 }}>{x("resetTitle", lang)}</b>}
-      {mode === "details" && <b style={{ fontSize: 18 }}>{x("almost", lang)}</b>}
+      {mode === "details" && <b style={{ fontSize: 18 }}>{askPhone ? x("almost", lang) : lang === "he" ? "איך קוראים לכם?" : "What is your name?"}</b>}
       {mode === "verify" && (
         <p className="auth-sent" role="status">
           {x("codeSent", lang)} <bdi>{f.email.trim().toLowerCase()}</bdi>. {x("codeSpam", lang)}

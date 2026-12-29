@@ -24,7 +24,7 @@ npm run build && npm start      # production
 | `src/lib/data.ts` | server reads: site catalogue (`getSite`) and the signed-in user (`getViewer`, only on account, booking, membership and admin) |
 | `src/lib/viewer-client.ts` | the signed-in user on the public pages, read in the browser: their HTML is shared by all visitors through the CDN (`next.config.ts`), so it must never depend on who is asking |
 | `src/lib/slots.ts` | availability and quotes, computed by the database (`get_day_slots`, `quote_booking`) |
-| `src/components/book-room.tsx` | booking the meeting room, on the room page and its landing page: day → open hours → sign-in or phone if missing → hold → payment (or a request while card payment is off) |
+| `src/components/book-room.tsx` | booking the meeting room, on the room page and its landing page: day → open hours → sign-in if needed → hold → payment (or a request, with a phone number, while card payment is off) |
 | `src/i18n/` | `he.json`/`en.json` (strings from the design), `extra.ts` (production-only strings), `docs.json` (privacy, terms, accessibility) |
 | `src/styles/` | design tokens and page styles taken from the v7 design |
 | `src/styles/luxe.css` | brand layer loaded last on the public site and landing pages: serif headlines, warm paper and ink, champagne-gold buttons, hairline borders |

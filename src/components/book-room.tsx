@@ -25,7 +25,8 @@ const same = (a: Slot, b: Slot) => a.day === b.day && a.start === b.start && a.p
 /**
  * Booking the meeting room, on the room page and on its landing page: choose a day, tap one of the hours that are open on it, pay.
  * Only days and hours that can really be booked are shown, for every length at once and each with its final price. Someone who is not
- * signed in, or has no phone number yet, gets one more screen for that. The slot is held (create_hold) when the visitor goes on to pay;
+ * signed in gets one more screen for that. The phone number never stands in the way of paying: the payment page asks for it next to the
+ * card. Only a request without payment asks for it here, next to the button that sends it, because the office has to call. The slot is held (create_hold) when the visitor goes on to pay;
  * while card payment is off the same button sends a booking request instead.
  */
 export function BookRoom({
@@ -72,15 +73,13 @@ export function BookRoom({
   const [step, setStep] = useState<"pick" | "details" | "done">(picked ? "details" : "pick");
   const [pageState, setPage] = useState<number | null>(null);
   const [localUid, setLocalUid] = useState<string | null>(null);
-  const [localPhone, setLocalPhone] = useState("");
-  const [typedPhone, setPhone] = useState("");
+  const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [waiting, setWaiting] = useState<{ ref: string; day: string } | null>(null);
   const [done, setDone] = useState<{ ref: string; when: React.ReactNode; total: string } | null>(null);
 
   const uid = viewer?.id ?? localUid;
-  const savedPhone = viewer?.phone || localPhone;
 
   // The page may have waited in the CDN, and a member sees more than it holds: read the day and the availability again.
   const load = useCallback(async () => {
@@ -136,8 +135,9 @@ export function BookRoom({
   const vat = cfg.taxMode === "none" ? "" : ` ${tr(lang, "כולל מע״מ", "incl. VAT")}`;
   const wait = tr(lang, "רגע…", "One moment…");
   const payLabel = cardOn ? tr(lang, "לתשלום", "Pay") : tr(lang, "שליחת בקשת הזמנה", "Send booking request");
-  /** Everything needed is known, so the first button goes straight to payment. */
-  const direct = !!viewer && !!savedPhone;
+  const needPhone = cardOn === false && !viewer?.phone;
+  /** Nothing more to ask, so the first button goes straight to payment. */
+  const direct = !!viewer && !needPhone;
 
   const toCard = () => document.getElementById("book")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -201,30 +201,28 @@ export function BookRoom({
     toCard();
   }
 
-  // After signing in or up: go on at once when nothing else is missing.
+  // After signing in or up: go on at once, unless a request still needs a phone number.
   async function afterAuth() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
-    const { data: p } = await supabase.from("profiles").select("phone").eq("id", u.user.id).maybeSingle();
-    setLocalPhone(p?.phone ?? "");
     setLocalUid(u.user.id);
     void refreshViewer();
     router.refresh();
-    if (p?.phone) await book();
+    const { data: p } = await supabase.from("profiles").select("phone").eq("id", u.user.id).maybeSingle();
+    if (p?.phone || (await cardPaymentOn())) await book();
   }
 
   async function submitDetails(e: React.FormEvent) {
     e.preventDefault();
     if (!uid || busy) return;
-    if (!savedPhone) {
-      if (!phoneOk(typedPhone)) return setErr(errText("phone", lang));
+    if (needPhone) {
+      if (!phoneOk(phone)) return setErr(errText("phone", lang));
       setBusy(true);
-      const { error } = await supabase.from("profiles").update({ phone: typedPhone.trim() }).eq("id", uid);
+      const { error } = await supabase.from("profiles").update({ phone: phone.trim() }).eq("id", uid);
       if (error) {
         setBusy(false);
         return setErr(errText("gen", lang));
       }
-      setLocalPhone(typedPhone.trim());
     }
     await book();
   }
@@ -232,7 +230,6 @@ export function BookRoom({
   async function signOut() {
     await supabase.auth.signOut();
     setLocalUid(null);
-    setLocalPhone("");
     setPhone("");
     setWaiting(null);
     void refreshViewer();
@@ -394,15 +391,15 @@ export function BookRoom({
             {!uid && !(signedIn && !ready) && (
               <>
                 <p className="bq-note">{tr(lang, "נכנסים פעם אחת, כדי שנדע למי לשלוח את האישור.", "Sign in once, so we know where to send the confirmation.")}</p>
-                <AuthPanel lang={lang} t={t} idp="bq" next={`${nextPath}?d=${chosen.day}&p=${chosen.pkg}&s=${chosen.start}#book`} onSuccess={() => void afterAuth()} start="up" afterEmail={tr(lang, "הקישור יחזיר אתכם לאותו מועד שבחרתם.", "The link brings you back to the slot you chose.")} />
+                <AuthPanel lang={lang} t={t} idp="bq" askPhone={false} next={`${nextPath}?d=${chosen.day}&p=${chosen.pkg}&s=${chosen.start}#book`} onSuccess={() => void afterAuth()} start="up" afterEmail={tr(lang, "הקישור יחזיר אתכם לאותו מועד שבחרתם.", "The link brings you back to the slot you chose.")} />
               </>
             )}
             {uid && (
-              <form onSubmit={submitDetails} noValidate>
-                {!savedPhone && (
+              <form onSubmit={submitDetails} noValidate className="bq-go">
+                {needPhone && (
                   <div className="field">
-                    <label htmlFor="bq-ph">{tr(lang, "טלפון לתיאום ההזמנה", "Phone, to coordinate the booking")}</label>
-                    <input id="bq-ph" className="input ltr-in" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" value={typedPhone} onChange={(e) => (setPhone(e.target.value), setErr(""))} />
+                    <label htmlFor="bq-ph">{tr(lang, "טלפון, כדי שנוכל לעדכן אתכם", "Phone, so we can update you")}</label>
+                    <input id="bq-ph" className="input ltr-in" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" value={phone} onChange={(e) => (setPhone(e.target.value), setErr(""))} />
                   </div>
                 )}
                 <button type="submit" className="btn btn-gold" disabled={busy || cardOn === null} data-cta="send_request">
