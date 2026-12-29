@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
 import { cardPaymentOn, payByCard, useCardPayment } from "@/lib/card-payment";
-import { addDays, fmtLong, fmtMon, money, parseKey, phoneOk, range, todayKey } from "@/lib/format";
+import { addDays, fmtLong, fmtMon, hm, money, parseKey, phoneOk, range, todayKey } from "@/lib/format";
 import { liveSlots } from "@/lib/slots-client";
 import { createClient } from "@/lib/supabase/client";
 import { getUtm, track } from "@/lib/track";
@@ -27,7 +27,7 @@ const STEPS: Step[] = ["day", "hours", "details"];
 
 /**
  * Booking the meeting room, on the room page and on its landing page, one question on the screen at a time: which day, which hours, then
- * a summary with the payment button. A tap on a day or on hours moves on by itself; the steps at the top, the arrow and "change" go back.
+ * a summary with the payment button. A tap on a day or on a start time moves on by itself; the steps at the top, the arrow and "change" go back.
  * Only days and hours that can really be booked are shown, each with its final price. Someone who is not signed in does that in the last
  * step. The phone number never stands in the way of paying: the payment page asks for it next to the card. Only a request without payment
  * asks for it here, next to the button that sends it, because the office has to call. The slot is held (create_hold) when the visitor
@@ -130,12 +130,13 @@ export function BookRoom({
   const shownDays = days.slice(page * PER_PAGE, (page + 1) * PER_PAGE);
 
   const dayText = (k: string) => fmtLong(k, lang).replace(/\s\d{4}$/, "");
-  const nameOf = (p: Pkg) => {
-    const name = he ? p.nameHe : p.nameEn;
-    return name.includes(String(p.hours)) ? name : `${name} · ${p.hours} ${tr(lang, "שעות", "hours")}`;
-  };
-  // A length chosen from the price cards comes first.
-  const lengths = [...packages].sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted));
+  const lengthOf = (p: Pkg) => (p.id === "day" ? (he ? p.nameHe : p.nameEn) : `${p.hours} ${tr(lang, "שעות", "hours")}`);
+  // The hours step asks for a length and then for a start time. The length chosen last, or from a price card, stays while it is open.
+  const ofDay = open.filter((s) => s.day === day);
+  const length = packages.find((p) => p.id === wanted && ofDay.some((s) => s.pkg === p.id)) ?? packages.find((p) => ofDay.some((s) => s.pkg === p.id));
+  const starts = ofDay.filter((s) => s.pkg === length?.id);
+  // A discount for certain hours makes the price depend on the start.
+  const onePrice = (list: Slot[]) => list.every((s) => s.total === list[0].total);
   const when = chosen && (
     <>
       {dayText(chosen.day)} · <span className="bq-when">{range(chosen.start, chosen.end)}</span>
@@ -165,7 +166,7 @@ export function BookRoom({
     if ((document.getElementById("book")?.getBoundingClientRect().top ?? 0) < 0) toCard();
   }, [view]);
 
-  // The price cards elsewhere on the page link here with data-pkg: choose a day, then that length comes first.
+  // The price cards elsewhere on the page link here with data-pkg: choose a day, then that length is already chosen.
   useEffect(() => {
     const click = (e: MouseEvent) => {
       const id = (e.target as Element | null)?.closest?.("[data-pkg]")?.getAttribute("data-pkg");
@@ -383,34 +384,41 @@ export function BookRoom({
           <div key="hours" className="bq-stage" data-move={move}>
             {question(
               <>
-                {tr(lang, "באילו שעות?", "Which hours?")} <span>{dayText(day)}</span>
+                {tr(lang, "כמה שעות, וממתי?", "How long, and from when?")} <span>{dayText(day)}</span>
               </>,
               "day",
             )}
             {alert}
-            <div className="bq-lens">
-              {lengths.map((p) => {
-                const list = open.filter((s) => s.pkg === p.id && s.day === day);
-                if (!list.length) return null;
+            <div role="group" aria-label={tr(lang, "אורך הפגישה", "Length")} className="bq-lens">
+              {packages.map((p) => {
+                const list = ofDay.filter((s) => s.pkg === p.id);
                 return (
-                  <div key={p.id} role="group" aria-label={nameOf(p)} className="bq-hours">
-                    <p>
-                      {nameOf(p)}
-                      <b>
-                        {money(list[0].total)}
-                        {vat}
-                      </b>
-                    </p>
-                    <div>
-                      {list.map((s) => (
-                        <button key={s.start} type="button" aria-pressed={!!chosen && same(s, chosen)} onClick={() => pickHours(s)}>
-                          <bdi dir="ltr">{range(s.start, s.end)}</bdi>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={!list.length}
+                    aria-pressed={p === length}
+                    onClick={() => {
+                      setWanted(p.id);
+                      setErr("");
+                    }}
+                  >
+                    {lengthOf(p)}
+                    <b>{!list.length ? tr(lang, "תפוס", "Taken") : `${onePrice(list) ? "" : tr(lang, "מ־", "from ")}${money(Math.min(...list.map((s) => s.total)))}`}</b>
+                  </button>
                 );
               })}
+            </div>
+            <div role="group" aria-labelledby="bq-from" className="bq-hours">
+              <p id="bq-from">{tr(lang, "שעת התחלה", "Start time")}</p>
+              <div>
+                {starts.map((s) => (
+                  <button key={s.start} type="button" aria-pressed={!!chosen && same(s, chosen)} onClick={() => pickHours(s)}>
+                    <b>{hm(s.start)}</b>
+                    {onePrice(starts) ? `${tr(lang, "עד", "to")} ${hm(s.end)}` : money(s.total)}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}

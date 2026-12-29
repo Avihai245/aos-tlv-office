@@ -1,6 +1,6 @@
 "use client";
 
-import { hm, range } from "@/lib/format";
+import { anyStart, hm, range } from "@/lib/format";
 import { Notice, useRpc, useSynced } from "./use-rpc";
 
 export type HoursData = Record<number, { open: number; close: number }>;
@@ -9,7 +9,7 @@ type PkgHours = { name: string; hours: number; starts: number[] };
 const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const HOUR_OPTS = Array.from({ length: 19 }, (_, i) => i + 6);
 
-/** Weekly opening hours, with what each day really offers: bookings start only at the packages' fixed hours. */
+/** Weekly opening hours, with what each day really offers. */
 export function RoomHours({ roomId, hours, packages }: { roomId: string; hours: HoursData; packages: PkgHours[] }) {
   const { run, supabase, busy, err, msg, setErr } = useRpc();
   const [sched, setSched] = useSynced(hours);
@@ -22,8 +22,9 @@ export function RoomHours({ roomId, hours, packages }: { roomId: string; hours: 
     });
   const offered = (h: { open: number; close: number }) =>
     packages
-      .map((p) => ({ name: p.name, at: p.starts.filter((s) => s >= h.open && s + p.hours <= h.close).map((s) => range(s, s + p.hours)) }))
-      .filter((p) => p.at.length > 0);
+      .map((p) => ({ p, at: p.starts.filter((s) => s >= h.open && s + p.hours <= h.close) }))
+      .filter((x) => x.at.length > 0)
+      .map(({ p, at }) => ({ name: p.name, at: anyStart(p) && at.length > 1 ? [`התחלה בין ${hm(at[0])} ל־${hm(at[at.length - 1])}`] : at.map((s) => range(s, s + p.hours)) }));
 
   async function save() {
     const open = Object.entries(sched).map(([d, h]) => ({ room_id: roomId, dow: Number(d), open_hour: h.open, close_hour: h.close }));
@@ -40,7 +41,7 @@ export function RoomHours({ roomId, hours, packages }: { roomId: string; hours: 
     <section className="card stack">
       <div>
         <h2>שעות פעילות קבועות</h2>
-        <p className="muted sub">מתחת לכל יום מופיע מה לקוחות יכולים להזמין בו.</p>
+        <p className="muted sub">מתחת לכל יום מופיע מה לקוחות יכולים להזמין בו. בין שתי פגישות נשמרות תמיד 15 דקות להכנת החדר.</p>
       </div>
       <div>
         {DAYS.map((name, d) => {

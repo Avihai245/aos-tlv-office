@@ -15,6 +15,9 @@ export const toSlots = (rows: SlotRow[]): Slot[] =>
     total: Number(r.total),
   }));
 
+/** How many days of open slots are sent with a page; the browser reads the rest right after. */
+export const FIRST_DAYS = 21;
+
 /** Availability for one room and one package over `days` days, as computed by the database. */
 export async function fetchSlots(
   supabase: SupabaseClient,

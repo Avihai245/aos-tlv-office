@@ -9,6 +9,8 @@ export const hm = (h: number) => pad(Math.floor(h)) + ":" + pad(Math.round((h % 
 /** Wraps a left-to-right fragment (time ranges, numbers) so it renders intact inside Hebrew text. */
 export const iso = (s: string) => "⁦" + s + "⁩";
 export const range = (a: number, b: number) => iso(hm(a) + "–" + hm(b));
+/** A package that can start on every half hour, not only at a few fixed times. */
+export const anyStart = (p: { starts: number[] }) => p.starts.length > 6;
 /** Keeps clock ranges such as 09:00–12:00 or 09–12 in reading order inside right-to-left text. */
 export const fixRanges = (s: string) => s.replace(/\d{2}(?::\d{2})?\s?[–-]\s?\d{2}(?::\d{2})?/g, (m) => iso(m));
 

@@ -11,9 +11,10 @@ import { SavedLang } from "@/components/saved-lang";
 import { getT, isLang } from "@/i18n";
 import { contactLinks, mapQuery, siteText } from "@/lib/contact";
 import { getSite } from "@/lib/data";
-import { imgSrc, money, todayKey } from "@/lib/format";
+import { addDays, anyStart, imgSrc, money, todayKey } from "@/lib/format";
 import { ROOM_ICONS, roomCopy } from "@/lib/lp-copy";
 import { pageMeta } from "@/lib/seo";
+import { FIRST_DAYS } from "@/lib/slots";
 import { availability } from "@/lib/slots-server";
 
 // Short titles for the room's own photos. A photo added in the back office shows its description instead.
@@ -64,7 +65,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   const picked = pkg && /^\d{4}-\d{2}-\d{2}$/.test(one(sp.d)) && /^\d{1,2}(\.5)?$/.test(one(sp.s));
   const initial = picked ? { pkg, date: one(sp.d), start: Number(one(sp.s)) } : { pkg: null, date: null, start: null };
 
-  const initialFree = room ? (await Promise.all(packages.map((p) => availability(room.id, today, 62, p.id)))).flat().filter((x) => x.state === "free") : [];
+  const initialFree = room ? (await Promise.all(packages.map((p) => availability(room.id, today, 62, p.id)))).flat().filter((x) => x.state === "free" && (x.day <= addDays(today, FIRST_DAYS) || x.day === initial.date)) : [];
 
   const sub = c.sub.replace("{cap}", String(room?.capacity ?? 10));
   const gallery = (room?.images ?? []).slice(0, 4).map((g) => ({ src: imgSrc(g.src), alt: (he ? g.he : g.en) || c.bookT, title: SHOT_TITLES[g.src]?.[he ? 0 : 1] ?? ((he ? g.he : g.en) || c.bookT) }));
@@ -81,7 +82,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
         id: p.id,
         name: he ? p.nameHe : p.nameEn,
         price: money(p.id === "half" ? room.priceHalf : p.id === "day" ? room.priceDay : room.price),
-        times: p.starts.map((x) => `${hour(x)}–${hour(x + p.hours)}`),
+        times: anyStart(p) ? [he ? "שעת התחלה לבחירתכם" : "Start whenever suits you"] : p.starts.map((x) => `${hour(x)}–${hour(x + p.hours)}`),
       }))
     : [];
   const contacts = contactLinks(settings.content).filter((l) => !l.href.startsWith("mailto:"));
@@ -204,7 +205,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                         <b>{p.name}</b>
                         <small>
                           {p.times.map((x) => (
-                            <bdi key={x} dir="ltr">
+                            <bdi key={x} dir={/^\d/.test(x) ? "ltr" : undefined}>
                               {x}
                             </bdi>
                           ))}

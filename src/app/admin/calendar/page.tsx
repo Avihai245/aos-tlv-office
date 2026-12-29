@@ -76,10 +76,15 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
     const t = localParts(k.ends_at);
     push(f.date, { key: k.id, start: f.hour, end: t.hour, kind: "block", title: k.reason || "חסום", sub: "חסימה", href: href({ k: k.id }) });
   }
+  // The 3-hour slots start every half hour: those that overlap are one free window.
+  const windows: { day: string; start: number; end: number }[] = [];
   for (const s of slots) {
     if (s.state !== "free" && s.state !== "members_only") continue;
-    push(s.day, { key: `${s.day}-${s.start}`, start: s.start, end: s.end, kind: "free", title: "פנוי", sub: "הזמנה או חסימה", href: href({ slot: `${s.day}:${s.start}:${s.end}` }) });
+    const w = windows[windows.length - 1];
+    if (w && w.day === s.day && s.start < w.end) w.end = Math.max(w.end, s.end);
+    else windows.push({ day: s.day, start: s.start, end: s.end });
   }
+  for (const w of windows) push(w.day, { key: `${w.day}-${w.start}`, start: w.start, end: w.end, kind: "free", title: "פנוי", sub: "הזמנה או חסימה", href: href({ slot: `${w.day}:${w.start}:${w.end}` }) });
   for (const [k, list] of byDay) byDay.set(k, list.sort((a, b) => a.start - b.start));
 
   // Navigation.
@@ -121,7 +126,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
         </div>
       </div>
       <p className="muted" style={{ margin: "0 0 14px" }}>
-        לחיצה על בלוק פנוי פותחת יצירת הזמנה ידנית או חסימה. לחיצה על הזמנה או חסימה פותחת את הפרטים.
+        לחיצה על זמן פנוי פותחת יצירת הזמנה ידנית או חסימה. לחיצה על הזמנה או חסימה פותחת את הפרטים.
       </p>
 
       {view === "month" ? (
@@ -141,7 +146,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
               <Link key={d} href={href({ v: "day", d })} className={`cal-cell${!inMonth || !open ? " off" : ""}${d === now.key ? " today" : ""}`}>
                 <b>{Number(d.slice(8))}</b>
                 {open && nb > 0 && <span>{nb} הזמנות</span>}
-                {open && inMonth && nf > 0 && d >= now.key && <span style={{ color: "#1b6340" }}>{nf} פנויים</span>}
+                {open && inMonth && nf > 0 && d >= now.key && <span style={{ color: "#1b6340" }}>{nf === 1 ? "יש זמן פנוי" : `${nf} זמנים פנויים`}</span>}
                 {!open && <span>סגור</span>}
               </Link>
             );
@@ -176,9 +181,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
 
       {one(sp.b) && <BookingDrawer id={one(sp.b)} closeHref={closeHref} />}
       {slotSel && dayHours && (
-        <Drawer closeHref={closeHref} kicker="בלוק פנוי" title={`${fmtShort(slotSel.date, "he")} · ${hm(slotSel.start)}–${hm(slotSel.end)}`}>
+        <Drawer closeHref={closeHref} kicker="זמן פנוי" title={`${fmtShort(slotSel.date, "he")} · ${hm(slotSel.start)}–${hm(slotSel.end)}`}>
           <Dl rows={[["חדר", room.name_he], ["תאריך", fmtLong(slotSel.date, "he")], ["שעות", range(slotSel.start, slotSel.end)]]} />
-          <SlotPanel roomId={room.id} date={slotSel.date} start={slotSel.start} end={slotSel.end} dayOpen={dayHours.open} dayClose={dayHours.close} packages={packages} closeHref={closeHref} />
+          <SlotPanel key={one(sp.slot)} roomId={room.id} date={slotSel.date} start={slotSel.start} end={slotSel.end} dayOpen={dayHours.open} dayClose={dayHours.close} packages={packages} closeHref={closeHref} />
         </Drawer>
       )}
       {block && (

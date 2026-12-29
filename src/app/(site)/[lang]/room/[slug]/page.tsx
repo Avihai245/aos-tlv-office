@@ -15,6 +15,7 @@ import { buildFaqs } from "@/lib/faq";
 import { breadcrumbSchema, faqSchema, graph, roomSchema } from "@/lib/schema";
 import { langUrl, pageMeta } from "@/lib/seo";
 import { featIntro, roomFeatures } from "@/lib/room-features";
+import { FIRST_DAYS } from "@/lib/slots";
 import { availability } from "@/lib/slots-server";
 import { isUuid, queryOf, roomPath } from "@/lib/urls";
 
@@ -81,7 +82,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
     { ic: I_P, v: c.address },
   ];
   const rules = [
-    { k: tr(lang, "3 שעות, חצי יום או יום מלא", "3 hours, half day or full day"), v: tr(lang, "3 שעות (09–12 / 12–15 / 15–18), חצי יום של 5 שעות (09–14 / 13–18) או יום מלא 09:00–18:00.", "3 hours (09–12 / 12–15 / 15–18), a 5-hour half day (09–14 / 13–18) or a full day 09:00–18:00.") },
+    { k: tr(lang, "3 שעות, חצי יום או יום מלא", "3 hours, half day or full day"), v: tr(lang, "3 שעות או 5 שעות (חצי יום), עם שעת התחלה לבחירתכם בכל חצי שעה, או יום מלא 09:00–18:00.", "3 hours or 5 hours (half day), starting on any half hour you like, or a full day 09:00–18:00.") },
     { k: tr(lang, "אישור לאחר תשלום", "Confirmed after payment"), v: tr(lang, `הבלוק נשמר ל־${settings.holdMinutes} דקות בזמן ההזמנה.`, `The block is held for ${settings.holdMinutes} minutes while you book.`) },
     { k: tr(lang, "ביטול", "Cancellation"), v: tr(lang, `עד ${settings.cancelHours} שעות לפני הפגישה, מהחשבון שלכם.`, `Up to ${settings.cancelHours} hours before, from your account.`) },
   ];
@@ -143,7 +144,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
             packages={packages}
             cfg={{ windowDays: settings.windowDays, requestHours: settings.requestHours, cancelHours: settings.cancelHours, taxMode: settings.taxMode }}
             today={today}
-            initialFree={lists.flat().filter((s) => s.state === "free")}
+            initialFree={lists.flat().filter((s) => s.state === "free" && (s.day <= addDays(today, FIRST_DAYS) || s.day === date))}
             initial={{ date, start, pkg }}
             nextPath={roomPath(lang, room)}
             source="web"

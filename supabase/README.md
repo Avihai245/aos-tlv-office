@@ -5,9 +5,9 @@ it reads what RLS allows and calls the RPCs below. Migrations in `migrations/` a
 
 ## Model
 - `profiles` (1:1 with `auth.users`, created by trigger; `role` is `customer` | `admin`, never taken from user metadata).
-- Public catalogue: `rooms`, `room_hours` (no row = closed), `packages` (`p3` 3h, `half` 5h, `day` 9h), `offices`, `settings`.
+- Public catalogue: `rooms`, `room_hours` (no row = closed), `packages` (`p3` 3h, `half` 5h: every half hour; `day` 9h: from 09:00), `offices`, `settings`.
 - `bookings`: one calendar for every channel (web, landing pages, member, tenant hourly, manual). Times are `timestamptz`, interpreted in `Asia/Jerusalem`.
-  `bookings_no_overlap` (GiST exclusion) makes double booking impossible; triggers make blocks and bookings mutually exclusive.
+  `bookings_no_overlap` (GiST exclusion) makes double booking impossible and keeps 15 minutes between two meetings (`private.busy`); a block may touch a meeting; triggers make blocks and bookings mutually exclusive.
   Expired holds are released by `private.sweep_expired()` (every write path + pg_cron every minute).
 - Private to admins: `office_admin` (tenant contact, notes), `price_rules`, `blocks`, `ticket_internal`, `inquiries`, `audit_log`, `lp_views`.
 - `payment_methods.token` is never readable by browser roles (column grants).

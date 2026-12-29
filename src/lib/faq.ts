@@ -47,8 +47,8 @@ export function buildFaqs(lang: Lang, ctx: { room?: Room; offices: Office[]; set
     q: tr(lang, "איך מזמינים חדר ישיבות?", "How do I book a meeting room?"),
     a: tr(
       lang,
-      "בוחרים יום וחבילה (3 שעות, חצי יום או יום מלא), מתחברים לחשבון ושולחים בקשת הזמנה. ההזמנה מאושרת לאחר אימות התשלום.",
-      "Choose a day and a package (3 hours, half day or full day), sign in and send a booking request. It is confirmed once payment is verified.",
+      "בוחרים יום, אורך (3 שעות, חצי יום או יום מלא) ושעת התחלה, מתחברים לחשבון ושולחים בקשת הזמנה. ההזמנה מאושרת לאחר אימות התשלום.",
+      "Choose a day, a length (3 hours, half day or full day) and a start time, sign in and send a booking request. It is confirmed once payment is verified.",
     ),
   });
   list.push({

@@ -1,6 +1,6 @@
 import { getSite } from "@/lib/data";
 import { buildFaqs } from "@/lib/faq";
-import { money } from "@/lib/format";
+import { anyStart, hm, money } from "@/lib/format";
 import { langUrl, SITE_URL } from "@/lib/seo";
 import { siteText } from "@/lib/contact";
 
@@ -45,7 +45,7 @@ export async function GET() {
     lines.push(`- Bookable hours: ${[...byHours.entries()].map(([hrs, ds]) => `${ds.map((d) => days[d]).join(", ")} ${hrs}`).join("; ")}.`);
     lines.push(`- Equipment and services: ${room.equipEn.concat(room.amenitiesEn).join(", ")}.`);
     const price = (id: string) => (id === "half" ? room.priceHalf : id === "day" ? room.priceDay : room.price);
-    for (const p of packages) lines.push(`- ${p.nameEn} (${p.hours} hours, start times ${p.starts.map((s) => `${String(s).padStart(2, "0")}:00`).join(" / ")}): ${money(price(p.id))}`);
+    for (const p of packages) lines.push(`- ${p.nameEn} (${p.hours} hours, start times: ${anyStart(p) ? "every half hour within the opening hours" : p.starts.map(hm).join(" / ")}): ${money(price(p.id))}`);
     lines.push(`- Tax: ${settings.taxMode === "added" ? `VAT ${settings.taxPct}% is added` : settings.taxMode === "included" ? "prices include VAT" : "the amount shown is the amount payable"}.`);
     lines.push(`- Membership: ${money(settings.memberPrice)} per month plus VAT gives ${pct}% off every meeting-room booking and same-day booking.`);
     lines.push(`- Booking: choose a date and package on the room page, sign in, and send a booking request. The slot is held ${settings.holdMinutes} minutes while booking and ${settings.requestHours} hours after the request. A booking is confirmed once payment is verified.`);
