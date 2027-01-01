@@ -7,6 +7,7 @@
 //   POST { action: "charges", booking }     -> { charges, refunds }   administrators: a booking's card payments, and whether refunding from here is set up
 //   POST { action: "refund", deal, cancel } -> { state: "done" | "failed" | "unknown", error? } | { err }   administrators: refunds one payment in full
 //   POST { action: "resolve", refund, done } -> { state } | { err }   administrators: settles a refund that got no answer, after looking in Cardcom
+//   POST ?paid=<payment id>                 the database, with its notify_secret: the office recorded a payment by hand, so the customer gets their confirmation
 //   any method, ?deal=<id>                  Cardcom's webhook. Anything but 200 makes Cardcom call again (7 times over about a day).
 // Neither the webhook nor the return to the site is trusted: a booking is confirmed only by what GetLpResult says.
 // Deploy with JWT verification off (Cardcom has no token); customers are checked here.
@@ -289,15 +290,25 @@ async function notify(state: State, b: Booking, tran: string, lang: Lang, invoic
     return;
   }
   // The customer first and each on its own, so one that fails does not stop the other.
-  if (b.email) await confirm(mail.post, b, lang, invoice).catch((e) => console.error("mail", String(e)));
+  if (b.email) await confirm(mail.post, b, { lang, invoice, account: true }).catch((e) => console.error("mail", String(e)));
   await mail.send(OFFICE, "הזמנה חדשה ששולמה", [...when, ...who], "ההזמנה שולמה ואושרה. לא נדרשת פעולה.", admin);
 }
 
-async function confirm(post: (to: string, subject: string, html: string, plain: string) => Promise<void>, b: Booking, lang: Lang, invoice: Invoice) {
+async function confirm(post: (to: string, subject: string, html: string, plain: string) => Promise<void>, b: Booking, o: { lang: Lang; invoice: Invoice; account: boolean }) {
   const { data } = await db.from("settings").select("content").eq("id", 1).maybeSingle();
-  const address = String((lang === "he" ? data?.content?.addressHe : data?.content?.addressEn) ?? "");
-  const m = confirmation({ ...b, amount: Number(b.amount) }, { lang, invoice, address, site: SITE });
+  const address = String((o.lang === "he" ? data?.content?.addressHe : data?.content?.addressEn) ?? "");
+  const m = confirmation({ ...b, amount: Number(b.amount) }, { ...o, address, site: SITE });
   await post(b.email, m.subject, m.html, m.plain);
+}
+
+/** The office recorded a payment by hand: the customer gets the same confirmation, without an invoice, which is not issued here. */
+async function paidByHand(payment: string, secret: string) {
+  if (!secret || (await rpc("notify_secret_ok", { p_secret: secret })) !== true) return json({ err: "auth" }, 401);
+  const b = (await rpc("paid_by_hand", { p_payment: payment })) as (Booking & { account: boolean }) | null;
+  const mail = b && (await mailer(b));
+  if (!mail) return json({ sent: false });
+  await confirm(mail.post, b, { lang: "he", invoice: "none", account: b.account });
+  return json({ sent: true });
 }
 
 Deno.serve(async (req) => {
@@ -311,6 +322,9 @@ Deno.serve(async (req) => {
       const state = await settle(deal, query.get("lang") === "en" ? "en" : "he");
       return state === "pending" ? json({ state }, 503) : json({ state });
     }
+
+    const paid = query.get("paid");
+    if (paid) return UUID.test(paid) ? await paidByHand(paid, req.headers.get("x-notify-secret") ?? "") : json({ err: "nf" }, 404);
 
     const ready = async (user: string | null) => TERMINAL > 0 && !!API_NAME && (await rpc("card_payment_on", { p_user: user })) === true;
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
