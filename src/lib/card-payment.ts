@@ -64,7 +64,7 @@ export async function payByCard(booking: string, lang: Lang): Promise<string | n
 }
 
 /** Asks whether the booking has been paid, without waiting for the payment company to tell the site. */
-export const checkCardPayment = async (booking: string) => ((await call({ action: "check", booking })) as Answer).state ?? "open";
+export const checkCardPayment = async (booking: string, lang: Lang) => ((await call({ action: "check", booking, lang })) as Answer).state ?? "open";
 
 /** Opens the invoice of a payment in a new tab. Returns false when it could not be opened. */
 export async function openInvoice(payment: string): Promise<boolean> {

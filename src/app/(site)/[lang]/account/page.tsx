@@ -41,7 +41,7 @@ export default async function Account({ params, searchParams }: PageProps<"/[lan
               </div>
             )}
           </div>
-          <LoginCard lang={lang} t={t} next={`/${lang}/account`} />
+          <LoginCard lang={lang} t={t} next={`/${lang}/account${sp.tab === "pay" ? "?tab=pay" : ""}`} />
         </div>
       </section>
     );

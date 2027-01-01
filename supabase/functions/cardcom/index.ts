@@ -2,7 +2,7 @@
 //   GET                                     -> { ready }        whether card payment is on, so the site offers it only when it works.
 //                                                            While it is off, a signed-in administrator still gets true and can make a 5 ILS trial payment
 //   POST { action: "start", booking, lang } -> { url } | { state: "paid" } | { err }   opens a payment page for the signed-in customer's booking
-//   POST { action: "check", booking }       -> { state: "paid" | "problem" | "open" }  asks Cardcom, when the customer comes back
+//   POST { action: "check", booking, lang } -> { state: "paid" | "problem" | "open" }  asks Cardcom, when the customer comes back
 //   POST { action: "invoice", payment }     -> { url }          the document Cardcom issued for a payment, for the person who paid
 //   POST { action: "charges", booking }     -> { charges, refunds }   administrators: a booking's card payments, and whether refunding from here is set up
 //   POST { action: "refund", deal, cancel } -> { state: "done" | "failed" | "unknown", error? } | { err }   administrators: refunds one payment in full
@@ -14,6 +14,7 @@
 // Refunds need CARDCOM_API_PASSWORD too; without it everything else works and the back office says refunds are not set up.
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { confirmation, type Invoice, type Lang } from "./confirmation.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 const SITE = env("SITE_URL") || "https://aostlv.com";
@@ -51,14 +52,17 @@ async function cardcom(path: string, body: Record<string, unknown>) {
 
 const https = (v: unknown) => (typeof v === "string" && v.startsWith("https://") ? v : null);
 
-/** Keeps the document that came with a payment's result. */
+/** Keeps the document that came with a payment's result. True when there is one, so the customer's account shows it. */
 // deno-lint-ignore no-explicit-any
-async function keepDocument(deal: string, r: any): Promise<string | null> {
+async function keepDocument(deal: string, r: any): Promise<boolean> {
   const doc = r.DocumentInfo;
   const url = https(doc?.DocumentUrl) ?? https(r.TranzactionInfo?.DocumentUrl);
-  if (doc?.ResponseCode === 0 && doc.DocumentNumber > 0) await rpc("card_doc_set", { p_deal: deal, p_type: String(doc.DocumentType), p_number: doc.DocumentNumber, p_url: url });
-  else if (DOCUMENT) console.error("no document", deal, doc?.ResponseCode, doc?.Description);
-  return url;
+  if (doc?.ResponseCode === 0 && doc.DocumentNumber > 0) {
+    await rpc("card_doc_set", { p_deal: deal, p_type: String(doc.DocumentType), p_number: doc.DocumentNumber, p_url: url });
+    return true;
+  }
+  if (DOCUMENT) console.error("no document", deal, doc?.ResponseCode, doc?.Description);
+  return false;
 }
 
 /** Closes a payment page that was opened before, so it cannot be paid next to a new one. If it fails we go on: a second payment is still caught and marked for a refund. */
@@ -78,8 +82,8 @@ async function revoke(deal: string) {
 type Booking = { ref: string; name: string; email: string; phone: string; company: string; amount: number; date: string; start: string; end: string };
 type State = "paid" | "problem" | "open" | "pending";
 
-/** Asks Cardcom how a payment page ended and records it. "pending": nobody has finished paying; "open": it ended without a charge. */
-async function settle(deal: string): Promise<State> {
+/** Asks Cardcom how a payment page ended and records it. `lang` is the customer's, for their email. "pending": nobody has finished paying; "open": it ended without a charge. */
+async function settle(deal: string, lang: Lang): Promise<State> {
   const d = await rpc("card_deal", { p_deal: deal });
   if (!d?.low_profile_id) return "open";
   if (d.state !== "open") return d.state;
@@ -98,21 +102,21 @@ async function settle(deal: string): Promise<State> {
   await rpc("card_phone_set", { p_deal: deal, p_phone: String(r.UIValues?.CardOwnerPhone || t.CardOwnerPhone || "") }).catch((e) => console.error("phone", deal, String(e)));
   const out = await rpc("card_deal_settle", { p_deal: deal, p_tran: String(t.TranzactionId), p_amount: t.Amount });
   if (out.err) throw new Error(`settle ${deal}: ${out.err}`);
-  await keepDocument(deal, r).catch((e) => console.error("document", deal, String(e)));
+  const kept = await keepDocument(deal, r).catch((e) => (console.error("document", deal, String(e)), false));
   // A failed email must not undo a recorded payment.
-  if (out.first) await notify(out.state, out.booking, String(t.TranzactionId)).catch((e) => console.error("mail", String(e)));
+  if (out.first) await notify(out.state, out.booking, String(t.TranzactionId), lang, kept ? "ready" : DOCUMENT ? "later" : "none").catch((e) => console.error("mail", String(e)));
   return out.state;
 }
 
-async function start(booking: string, user: string, lang: "he" | "en") {
+async function start(booking: string, user: string, lang: Lang) {
   // A page opened before may have been paid already, for example in another tab: ask before opening one more, so nobody pays twice.
   const known = await rpc("card_booking", { p_booking: booking, p_user: user });
   if (!known) return json({ err: "nf" }, 404);
   // Asked again after closing the page, in case the payment went through in between.
   for (const id of known.open) {
-    if ((await settle(id)) === "paid") return json({ state: "paid", ref: known.ref });
+    if ((await settle(id, lang)) === "paid") return json({ state: "paid", ref: known.ref });
     await revoke(id);
-    if ((await settle(id)) === "paid") return json({ state: "paid", ref: known.ref });
+    if ((await settle(id, lang)) === "paid") return json({ state: "paid", ref: known.ref });
   }
   if (known.pay === "paid") return json({ state: "paid", ref: known.ref });
 
@@ -131,7 +135,7 @@ async function start(booking: string, user: string, lang: "he" | "en") {
     SuccessRedirectUrl: back("done"),
     FailedRedirectUrl: back("failed"),
     CancelRedirectUrl: back("back"),
-    WebHookUrl: `${env("SUPABASE_URL")}/functions/v1/cardcom?deal=${d.deal}`,
+    WebHookUrl: `${env("SUPABASE_URL")}/functions/v1/cardcom?deal=${d.deal}&lang=${lang}`,
     // The site does not hold customers up for a phone number: it is asked for here, with the card, and kept when the payment is recorded.
     UIDefinition: { CardOwnerNameValue: d.name, CardOwnerPhoneValue: d.phone, CardOwnerEmailValue: d.email, IsCardOwnerPhoneRequired: true },
     ...(DOCUMENT && {
@@ -233,7 +237,16 @@ async function mailer(b: Booking) {
   const ses = await rpc("ses_config");
   if (!ses?.ses_access_key_id) return null;
   const aws = new AwsClient({ accessKeyId: ses.ses_access_key_id, secretAccessKey: ses.ses_secret_access_key, region: ses.ses_region, service: "ses", retries: 2 });
-  return async (to: string, title: string, rows: [string, string][], note: string, link: [string, string]) => {
+  const post = async (to: string, subject: string, html: string, plain: string) => {
+    const utf8 = (Data: string) => ({ Data, Charset: "UTF-8" });
+    const r = await aws.fetch(`${env("SES_ENDPOINT") || `https://email.${ses.ses_region}.amazonaws.com`}/v2/email/outbound-emails`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ FromEmailAddress: FROM, Destination: { ToAddresses: [to] }, Content: { Simple: { Subject: utf8(subject), Body: { Html: utf8(html), Text: utf8(plain) } } } }),
+    });
+    if (!r.ok) console.error("ses", r.status, await r.text());
+  };
+  const send = async (to: string, title: string, rows: [string, string][], note: string, link: [string, string]) => {
     const all = rows.filter(([, v]) => v);
     const cells = all.map(([k, v]) => `<tr><td style="padding:10px 0;border-bottom:1px solid #ece5da;color:#6b645a;width:110px;vertical-align:top">${k}</td><td style="padding:10px 0;border-bottom:1px solid #ece5da;color:#14120f;font-weight:600"><span dir="auto">${esc(v)}</span></td></tr>`).join("");
     const html = `<!doctype html><html lang="he" dir="rtl"><body style="margin:0;background:#f6f1ea;font-family:Arial,sans-serif;font-size:16px;line-height:1.5">
@@ -246,48 +259,52 @@ async function mailer(b: Booking) {
 <p style="margin:24px 0 0"><a href="${link[1]}" style="display:inline-block;background:#c9a565;color:#14120f;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px">${link[0]}</a></p></td></tr>
 </table></td></tr></table></body></html>`;
     const plain = [title, "", ...all.map(([k, v]) => `${k}: ${v}`), "", note, "", link[1]].join("\n");
-    const utf8 = (Data: string) => ({ Data, Charset: "UTF-8" });
-    const r = await aws.fetch(`${env("SES_ENDPOINT") || `https://email.${ses.ses_region}.amazonaws.com`}/v2/email/outbound-emails`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ FromEmailAddress: FROM, Destination: { ToAddresses: [to] }, Content: { Simple: { Subject: utf8(`${title}: ${b.date} ${b.start}`), Body: { Html: utf8(html), Text: utf8(plain) } } } }),
-    });
-    if (!r.ok) console.error("ses", r.status, await r.text());
+    await post(to, `${title}: ${b.date} ${b.start}`, html, plain);
   };
+  return { post, send };
 }
 
 const details = (b: Booking): [string, string][] => [["תאריך", b.date], ["שעות", `${b.start} עד ${b.end}`], ["סכום", `${b.amount} ₪`], ["מספר הזמנה", b.ref]];
 
 /** Tells the customer that their payment was refunded. */
 async function notifyRefund(b: Booking & { cancelled: boolean }) {
-  const send = await mailer(b);
+  const mail = await mailer(b);
   const note = `זיכינו את כרטיס האשראי שבו שילמתם. הזיכוי יופיע בפירוט הכרטיס לפי מועדי חברת האשראי.${b.cancelled ? " ההזמנה בוטלה." : ""}`;
-  if (send && b.email) await send(b.email, "הזיכוי שלכם בוצע", details(b), note, ["לצפייה בהזמנה", `${SITE}/he/booking/${b.ref}`]);
+  if (mail && b.email) await mail.send(b.email, "הזיכוי שלכם בוצע", details(b), note, ["לצפייה בהזמנה", `${SITE}/he/booking/${b.ref}`]);
 }
 
 /** Tells the office about a paid booking, or about a charge to refund, and sends the customer a confirmation. */
-async function notify(state: State, b: Booking, tran: string) {
-  const send = await mailer(b);
-  if (!send) return;
+async function notify(state: State, b: Booking, tran: string, lang: Lang, invoice: Invoice) {
+  const mail = await mailer(b);
+  if (!mail) return;
   const when = details(b);
   const who: [string, string][] = [["שם", b.name], ["טלפון", b.phone], ["אימייל", b.email], ["חברה", b.company], ["עסקה בקארדקום", tran]];
   const admin: [string, string] = ["פתיחה במערכת הניהול", `${SITE}/admin/bookings`];
   if (state === "problem") {
-    await send(OFFICE, "תשלום שצריך לזכות", [...when, ...who], `הלקוח חויב, אבל אי אפשר היה לאשר את ההזמנה: המועד כבר לא פנוי, ההזמנה בוטלה או ששולמה פעמיים. יש לזכות את העסקה במלואה${DOCUMENT ? ", כולל חשבונית זיכוי" : ""}: בכפתור הזיכוי שבפרטי ההזמנה, או בקארדקום.`, admin);
+    await mail.send(OFFICE, "תשלום שצריך לזכות", [...when, ...who], `הלקוח חויב, אבל אי אפשר היה לאשר את ההזמנה: המועד כבר לא פנוי, ההזמנה בוטלה או ששולמה פעמיים. יש לזכות את העסקה במלואה${DOCUMENT ? ", כולל חשבונית זיכוי" : ""}: בכפתור הזיכוי שבפרטי ההזמנה, או בקארדקום.`, admin);
     return;
   }
-  await send(OFFICE, "הזמנה חדשה ששולמה", [...when, ...who], "ההזמנה שולמה ואושרה. לא נדרשת פעולה.", admin);
-  if (b.email) await send(b.email, "ההזמנה שלכם אושרה", when, "התשלום התקבל וחדר הישיבות שמור עבורכם. נתראה!", ["לצפייה בהזמנה", `${SITE}/he/booking/${b.ref}`]);
+  // The customer first and each on its own, so one that fails does not stop the other.
+  if (b.email) await confirm(mail.post, b, lang, invoice).catch((e) => console.error("mail", String(e)));
+  await mail.send(OFFICE, "הזמנה חדשה ששולמה", [...when, ...who], "ההזמנה שולמה ואושרה. לא נדרשת פעולה.", admin);
+}
+
+async function confirm(post: (to: string, subject: string, html: string, plain: string) => Promise<void>, b: Booking, lang: Lang, invoice: Invoice) {
+  const { data } = await db.from("settings").select("content").eq("id", 1).maybeSingle();
+  const address = String((lang === "he" ? data?.content?.addressHe : data?.content?.addressEn) ?? "");
+  const m = confirmation({ ...b, amount: Number(b.amount) }, { lang, invoice, address, site: SITE });
+  await post(b.email, m.subject, m.html, m.plain);
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
-    const deal = new URL(req.url).searchParams.get("deal");
+    const query = new URL(req.url).searchParams;
+    const deal = query.get("deal");
     if (deal) {
       // Works with the switch off too: a payment that is under way when it is turned off must still be recorded.
       if (!UUID.test(deal)) return json({ err: "nf" }, 404);
-      const state = await settle(deal);
+      const state = await settle(deal, query.get("lang") === "en" ? "en" : "he");
       return state === "pending" ? json({ state }, 503) : json({ state });
     }
 
@@ -320,7 +337,7 @@ Deno.serve(async (req) => {
       if (!known) return json({ err: "nf" }, 404);
       let state: State = known.pay === "paid" ? "paid" : "open";
       for (const id of known.open) {
-        const s = await settle(id);
+        const s = await settle(id, b.lang === "en" ? "en" : "he");
         if (s === "paid" || (s === "problem" && state !== "paid")) state = s;
       }
       return json({ state });

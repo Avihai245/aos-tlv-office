@@ -53,6 +53,8 @@ Card details never pass through the site. While it is off, the site sends bookin
   `/booking/<ref>?pay=done` → `LowProfile/GetLpResult` → `card_deal_settle` → `record_payment`. The webhook and the return address are only a hint; what counts is `GetLpResult`.
 - **Never charged for nothing:** a payment that cannot become a confirmed booking (time taken meanwhile, cancelled, paid twice) is recorded, marked in the back office for a refund
   and emailed to the office.
+- **Customer's confirmation:** `confirmation.ts` builds the email sent once, when a card payment confirms the booking, in the language the customer paid in. It mentions the invoice
+  only when `CARDCOM_DOCUMENT` is set, and links to "Invoices" in the account. A booking the office confirms by hand sends no email.
 - **Refunds:** the booking's details in the back office list its card payments, each with a full refund button (administrators only). It needs the secret `CARDCOM_API_PASSWORD`,
   from a Cardcom key that is allowed to refund. A refund is reserved in `private.card_refunds` before Cardcom is asked, so it cannot be sent twice; one that got no clear answer
   stays blocked until an administrator has looked in Cardcom and says whether it went through. Partial refunds, and refunds of payments made outside the site, are done in Cardcom.
