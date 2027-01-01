@@ -51,6 +51,16 @@ Further admins and tenant accounts are added from the back office (`/admin/team`
 ## Storage
 `site-images` is a public bucket for photos uploaded from the back office (5 MB, JPEG/PNG/WebP). Only admins can write to it.
 
+## Email alerts for new requests
+Every new row in `inquiries` and every booking that becomes `pending_payment` is posted (`pg_net`, triggers `inquiries_notify` and `bookings_notify`)
+to the address kept in Vault as `notify_webhook_url` (a secret, never commit it). A failed alert never blocks the visitor.
+The Edge Function `functions/notify-office` sends the email through Amazon SES, from office@aostlv.com to the office. Its key and region are in Vault
+(`ses_access_key_id`, `ses_secret_access_key`, `ses_region`) and are put there by `functions/ses-setup`: a one-time command, run in AWS CloudShell, sets up
+aostlv.com in SES (DKIM, MAIL FROM `bounce.aostlv.com`), creates the IAM user `aos-office-mailer`, which may only send as that address, and hands over its key.
+A new setup command needs a new token: insert its SHA-256 into `private.ses_setup` with an expiry.
+The database proves itself to the function with the Vault secret `notify_secret`. `notify_webhook_url` points to
+`https://<project ref>.supabase.co/functions/v1/notify-office`. Results: `select * from net._http_response order by created desc`.
+
 ## Card payment (Cardcom)
 The Edge Function `functions/cardcom` (deploy with JWT verification off) opens Cardcom's hosted payment page for a booking and confirms the booking once it is paid.
 Card details never pass through the site. While it is off, the site sends booking requests exactly as before.
