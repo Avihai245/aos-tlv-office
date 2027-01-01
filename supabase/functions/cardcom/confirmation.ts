@@ -8,7 +8,7 @@ export type Invoice = "ready" | "later" | "none";
 
 const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function confirmation(b: Paid, o: { lang: Lang; invoice: Invoice; address: string; site: string }) {
+export function confirmation(b: Paid, o: { lang: Lang; invoice: Invoice; /** false: booked by the office for someone with no account, so there is nothing to open */ account: boolean; address: string; site: string }) {
   const he = o.lang === "he";
   const t = (h: string, e: string) => (he ? h : e);
   const [d, m, y] = b.date.split(".").map(Number);
@@ -54,9 +54,9 @@ export function confirmation(b: Paid, o: { lang: Lang; invoice: Invoice; address
 <div style="font-size:28px;line-height:1.3;font-weight:700;color:#14120f"><span dir="ltr">${b.start} - ${b.end}</span></div></td></tr></table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cells}</table>
 ${invoice ? `<p style="margin:22px 0 0;color:#14120f">${invoice}</p>` : ""}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:${invoice ? 14 : 24}px"><tr><td align="center" style="background:#c9a565;border-radius:12px"><a href="${account}" style="display:block;padding:15px 20px;color:#14120f;text-decoration:none;font-weight:700;font-size:17px">${button}</a></td></tr></table>
-<p style="margin:16px 0 0;text-align:center"><a href="${booking}" style="color:#6b645a">${more}</a></p>
+${o.account ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:${invoice ? 14 : 24}px"><tr><td align="center" style="background:#c9a565;border-radius:12px"><a href="${account}" style="display:block;padding:15px 20px;color:#14120f;text-decoration:none;font-weight:700;font-size:17px">${button}</a></td></tr></table>
+<p style="margin:16px 0 0;text-align:center"><a href="${booking}" style="color:#6b645a">${more}</a></p>` : ""}
 </td></tr></table></td></tr></table></body></html>`;
-  const plain = [title, "", lead, "", `${day}, ${b.start}-${b.end}`, ...shown.map(([k, v]) => `${k}: ${v}`), "", ...(invoice ? [invoice] : []), `${button}: ${account}`, `${more}: ${booking}`].join("\n");
+  const plain = [title, "", lead, "", `${day}, ${b.start}-${b.end}`, ...shown.map(([k, v]) => `${k}: ${v}`), "", ...(invoice ? [invoice] : []), ...(o.account ? [`${button}: ${account}`, `${more}: ${booking}`] : [])].join("\n");
   return { subject: `${title}: ${b.date} ${b.start}`, html, plain };
 }
