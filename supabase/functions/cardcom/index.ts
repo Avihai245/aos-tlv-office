@@ -51,12 +51,12 @@ async function cardcom(path: string, body: Record<string, unknown>) {
 
 const https = (v: unknown) => (typeof v === "string" && v.startsWith("https://") ? v : null);
 
-type Result = { DocumentInfo?: { ResponseCode?: number; Description?: string; DocumentType?: string; DocumentNumber?: number; DocumentUrl?: string } | null; TranzactionInfo?: { DocumentUrl?: string } | null };
 /** Keeps the document that came with a payment's result. */
-async function keepDocument(deal: string, r: Result): Promise<string | null> {
+// deno-lint-ignore no-explicit-any
+async function keepDocument(deal: string, r: any): Promise<string | null> {
   const doc = r.DocumentInfo;
   const url = https(doc?.DocumentUrl) ?? https(r.TranzactionInfo?.DocumentUrl);
-  if (doc?.ResponseCode === 0 && doc.DocumentNumber) await rpc("card_doc_set", { p_deal: deal, p_type: String(doc.DocumentType), p_number: doc.DocumentNumber, p_url: url });
+  if (doc?.ResponseCode === 0 && doc.DocumentNumber > 0) await rpc("card_doc_set", { p_deal: deal, p_type: String(doc.DocumentType), p_number: doc.DocumentNumber, p_url: url });
   else if (DOCUMENT) console.error("no document", deal, doc?.ResponseCode, doc?.Description);
   return url;
 }
