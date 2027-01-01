@@ -7,7 +7,9 @@ it reads what RLS allows and calls the RPCs below. Migrations in `migrations/` a
 - `profiles` (1:1 with `auth.users`, created by trigger; `role` is `customer` | `admin`, never taken from user metadata).
 - Public catalogue: `rooms`, `room_hours` (no row = closed), `packages` (`p3` 3h, `half` 5h: every half hour; `day` 9h: from 09:00), `offices`, `settings`.
 - `bookings`: one calendar for every channel (web, landing pages, member, tenant hourly, manual). Times are `timestamptz`, interpreted in `Asia/Jerusalem`.
-  `bookings_no_overlap` (GiST exclusion) makes double booking impossible and keeps 15 minutes between two meetings (`private.busy`); a block may touch a meeting; triggers make blocks and bookings mutually exclusive.
+  `bookings_no_overlap` (GiST exclusion) makes double booking impossible for holds and confirmed bookings, and keeps 15 minutes between two meetings (`private.busy`); a block may touch a meeting; triggers make blocks and bookings mutually exclusive.
+  Hours are reserved only once paid: a request (`pending_payment`) does not close the calendar, and the first payment or office confirmation gets the hours (the other gets `conflict`).
+  A hold is not renewed by asking again, the same hours are held for one person at most 4 times a day, and an office block or manual booking takes over a hold nobody is paying for.
   Expired holds are released by `private.sweep_expired()` (every write path + pg_cron every minute).
 - Private to admins: `office_admin` (tenant contact, notes), `price_rules`, `blocks`, `ticket_internal`, `inquiries`, `audit_log`, `lp_views`.
 - `payment_methods.token` is never readable by browser roles (column grants).
@@ -17,21 +19,24 @@ it reads what RLS allows and calls the RPCs below. Migrations in `migrations/` a
 |---|---|---|
 | `get_day_slots(room, from, days, pkg)` → rows `day,start_hour,end_hour,pkg,state,price,total` | anon, authenticated | – (state: free, held, booked, blocked, past, members_only) |
 | `quote_booking(room, date, start, end)` | anon, authenticated | room, slot |
-| `create_hold(room, date, start, end, source, utm)` | authenticated | auth, room, price, slot, window, sameday, lead, taken |
+| `create_hold(room, date, start, end, source, utm)` | authenticated | auth, room, price, slot, window, sameday, lead, taken, limit, rate |
 | `request_booking(id)`, `release_hold(id)` | owner | auth, nf, expired |
 | `cancel_booking(id, reason)` | owner or admin | auth, nf, status, late |
-| `tenant_book(date, start, hours)` | office tenant | auth, tenant, room, slot, window, taken |
+| `tenant_book(date, start, hours)` | office tenant | auth, tenant, room, slot, window, taken, hours (more than the rent includes) |
 | `request_membership()`, `cancel_membership()`, `resume_membership()` | customer | auth, nf, status |
 | `open_ticket(kind, subject, msg, images)`, `post_ticket_msg(id, text)` | tenant (post: or admin) | auth, tenant, subject, msg, nf |
 | `set_auto_pay(on)`, `remove_payment_method()` | customer | auth, card |
 | `add_inquiry(kind, office, interest, name, phone, email, msg, source, utm)`, `lp_view(lp, utm)` | anon, authenticated | name, contact, email, office, busy |
 | `record_payment(booking, amount, ref, method)` | admin **or service role (payment webhook)** | auth, nf, already, amount, status, conflict; `dup:true` when `ref` already recorded |
 | `confirm_unpaid`, `mark_refunded`, `admin_create_booking`, `admin_add_block`, `admin_set_membership`, `admin_update_ticket`, `admin_update_customer`, `admin_set_office_available`, `admin_link_tenant`, `admin_unlink_tenant` | admin | auth + the codes of the prototype |
-| `admin_set_role(user, role)` | admin | auth, role, self, nf |
+| `admin_set_role(user, role)` | admin | auth, role, self, nf, unconfirmed |
 | `save_payment_method(user, token, brand, last4, exp)` | **service role only** | auth, card |
 
 Plain table writes by admins (rooms, room_hours, packages, price_rules, offices, office_admin, blocks delete, settings, inquiries status/notes) go straight through RLS.
 `customers_v` gives the admin the customer kind: tenant > member > onetime > registered.
+
+## Security tests
+`tests/security.sql` attacks the rules above as a visitor, a customer, a tenant and an administrator, inside a transaction that is rolled back. Run it after every migration that touches bookings or access.
 
 ## First admin
 Admins are never created through sign-up. Create the account in Supabase Dashboard → Authentication → Add user (strong password; enable MFA),

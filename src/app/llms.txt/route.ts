@@ -48,7 +48,7 @@ export async function GET() {
     for (const p of packages) lines.push(`- ${p.nameEn} (${p.hours} hours, start times: ${anyStart(p) ? "every half hour within the opening hours" : p.starts.map(hm).join(" / ")}): ${money(price(p.id))}`);
     lines.push(`- Tax: ${settings.taxMode === "added" ? `VAT ${settings.taxPct}% is added` : settings.taxMode === "included" ? "prices include VAT" : "the amount shown is the amount payable"}.`);
     lines.push(`- Membership: ${money(settings.memberPrice)} per month plus VAT gives ${pct}% off every meeting-room booking and same-day booking.`);
-    lines.push(`- Booking: choose a date and package on the room page, sign in, and send a booking request. The slot is held ${settings.holdMinutes} minutes while booking and ${settings.requestHours} hours after the request. A booking is confirmed once payment is verified.`);
+    lines.push(`- Booking: choose a date and package on the room page, sign in, and send a booking request. The slot is held ${settings.holdMinutes} minutes while booking. A request does not reserve the slot: the booking is confirmed, and the hours reserved, once payment is verified.`);
     lines.push(`- Cancellation: free up to ${settings.cancelHours} hours before the meeting.`);
     lines.push(`- Bookings open up to ${settings.windowDays} days ahead. Same-day booking is for members, at least ${settings.samedayLeadHours} hour in advance.`);
     lines.push("");

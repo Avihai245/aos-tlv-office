@@ -14,7 +14,7 @@ import { bookingPath } from "@/lib/urls";
 import { refreshViewer, useViewer } from "@/lib/viewer-client";
 import { AuthPanel } from "./auth-panel";
 
-export type BookCfg = { windowDays: number; requestHours: number; cancelHours: number; taxMode: "none" | "included" | "added" };
+export type BookCfg = { windowDays: number; cancelHours: number; taxMode: "none" | "included" | "added" };
 /** A choice carried in the address (?d=&p=&s=): links from other pages, and the way back from Google or an email link. */
 export type BookPick = { date: string | null; start: number | null; pkg: string | null };
 
@@ -266,7 +266,7 @@ export function BookRoom({
   const payNote = cardOn
     ? tr(lang, "משלמים בעמוד מאובטח של קארדקום, וההזמנה מאושרת מיד.", "You pay on a secure Cardcom page and the booking is confirmed at once.")
     : cardOn === false
-      ? tr(lang, `לא מתבצע חיוב כעת. המועד נשמר ל־${cfg.requestHours} שעות וניצור קשר לתשלום.`, `Nothing is charged now. We hold the time for ${cfg.requestHours} hours and contact you to complete payment.`)
+      ? tr(lang, "לא מתבצע חיוב כעת. ניצור קשר לתשלום, והשעות נשמרות לכם רק לאחר התשלום.", "Nothing is charged now. We contact you to complete payment, and the hours are yours only once it is paid.")
       : "";
   const cancelNote = tr(lang, `ביטול ללא עלות עד ${cfg.cancelHours} שעות לפני.`, `Free cancellation up to ${cfg.cancelHours} hours before.`);
   const account = viewer && (
@@ -472,7 +472,7 @@ export function BookRoom({
               </span>
               <bdi dir="ltr">{done.ref}</bdi>
             </div>
-            <p className="bq-note">{tr(lang, `ניצור קשר להשלמת התשלום, וההזמנה תאושר לאחר אימותו. המועד שמור עבורכם ${cfg.requestHours} שעות.`, `We will contact you to complete payment, and the booking is confirmed once it is verified. The time is held for you for ${cfg.requestHours} hours.`)}</p>
+            <p className="bq-note">{tr(lang, "ניצור קשר להשלמת התשלום, וההזמנה תאושר לאחר אימותו. עד אז השעות פתוחות גם לאחרים.", "We will contact you to complete payment, and the booking is confirmed once it is verified. Until then the hours stay open to others.")}</p>
             <Link href={bookingPath(lang, done.ref)} className="btn btn-dark">
               {tr(lang, "לפרטי ההזמנה", "Booking details")}
             </Link>

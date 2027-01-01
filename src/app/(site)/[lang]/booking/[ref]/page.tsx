@@ -53,7 +53,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const exp = b.expires_at ? fmtDateTime(b.expires_at, lang) : "";
 
   const body: Record<string, string> = {
-    pending_payment: tr(lang, `השעות שמורות עבורכם עד ${exp}. ההזמנה תאושר לאחר השלמת התשלום, וצוות AOS ייצור איתכם קשר.`, `Your hours are held for you until ${exp}. The booking is confirmed once payment is completed; the AOS team will contact you.`),
+    pending_payment: tr(lang, `צוות AOS ייצור איתכם קשר לתשלום. ההזמנה תאושר והשעות יישמרו לכם רק לאחר התשלום. הבקשה בתוקף עד ${exp}.`, `The AOS team will contact you about payment. The booking is confirmed, and the hours are yours, only once it is paid. The request is valid until ${exp}.`),
     confirmed: tr(lang, `נתראה ב${s.address}.`, `See you at ${s.address}.`),
     cancelled: b.pay === "refund_pending" ? tr(lang, "ההזמנה בוטלה וההחזר בטיפול.", "The booking was cancelled and the refund is being processed.") : tr(lang, "ההזמנה בוטלה.", "The booking was cancelled."),
     expired: tr(lang, "השעות שוחררו. אפשר לבחור מועד חדש.", "The hours were released. You can choose a new time."),

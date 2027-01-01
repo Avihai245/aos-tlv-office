@@ -62,7 +62,7 @@ export async function weekOccupancy(rows: Pick<BookingRow, "starts_at" | "ends_a
   }
   let used = 0;
   for (const b of rows) {
-    if (!["pending_payment", "confirmed"].includes(b.status)) continue;
+    if (b.status !== "confirmed") continue;
     const v = bookingView(b);
     if (v.date >= today && v.date < addDays(today, 7)) used += v.end - v.start;
   }

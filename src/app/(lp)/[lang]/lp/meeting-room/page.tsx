@@ -102,8 +102,8 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
         {
           q: he ? "מתי ההזמנה מאושרת?" : "When is my booking confirmed?",
           a: he
-            ? `אחרי שליחת הבקשה ניצור קשר להשלמת התשלום. ההזמנה מאושרת לאחר אימות התשלום, ועד אז המועד שמור עבורכם ${settings.requestHours} שעות.`
-            : `After you send the request we contact you to complete payment. The booking is confirmed once payment is verified, and the time is held for you for ${settings.requestHours} hours.`,
+            ? "אחרי שליחת הבקשה ניצור קשר להשלמת התשלום. ההזמנה מאושרת והשעות נשמרות לכם רק לאחר אימות התשלום."
+            : "After you send the request we contact you to complete payment. The booking is confirmed, and the hours are yours, only once payment is verified.",
         },
         {
           q: he ? "אפשר לבטל?" : "Can I cancel?",
@@ -146,7 +146,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                 t={t}
                 roomId={room.id}
                 packages={packages}
-                cfg={{ windowDays: settings.windowDays, requestHours: settings.requestHours, cancelHours: settings.cancelHours, taxMode: settings.taxMode }}
+                cfg={{ windowDays: settings.windowDays, cancelHours: settings.cancelHours, taxMode: settings.taxMode }}
                 today={today}
                 initialFree={initialFree}
                 initial={initial}

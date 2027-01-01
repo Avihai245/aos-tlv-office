@@ -142,7 +142,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
             t={t}
             roomId={room.id}
             packages={packages}
-            cfg={{ windowDays: settings.windowDays, requestHours: settings.requestHours, cancelHours: settings.cancelHours, taxMode: settings.taxMode }}
+            cfg={{ windowDays: settings.windowDays, cancelHours: settings.cancelHours, taxMode: settings.taxMode }}
             today={today}
             initialFree={lists.flat().filter((s) => s.state === "free" && (s.day <= addDays(today, FIRST_DAYS) || s.day === date))}
             initial={{ date, start, pkg }}
