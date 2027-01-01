@@ -40,7 +40,7 @@ export function BookingActions({ b }: { b: ActionBooking }) {
         )}
         {canRefund && (
           <button type="button" className="btn b-s" disabled={busy} onClick={() => void call("mark_refunded", { p_booking: b.id, p_ref: null }, "ההחזר סומן כבוצע")}>
-            סימון ההחזר כבוצע
+            ההחזר בוצע מחוץ לאתר
           </button>
         )}
         {b.userId && (

@@ -45,6 +45,7 @@ export const BOOKING_STATUS_FILTERS: [string, string][] = [
   ["confirmed", "מאושרות"],
   ["hold", "בתהליך"],
   ["cancelled", "בוטלו"],
+  ["refund", "ממתינות לזיכוי"],
   ["expired", "פג תוקף"],
 ];
 

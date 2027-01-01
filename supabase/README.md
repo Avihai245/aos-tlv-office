@@ -57,18 +57,26 @@ Card details never pass through the site. While it is off, the site sends bookin
 - **Flow:** `create_hold` → `start` (keeps the time for at least 25 more minutes, `LowProfile/Create`) → the customer pays at Cardcom → webhook, and also the return to
   `/booking/<ref>?pay=done` → `LowProfile/GetLpResult` → `card_deal_settle` → `record_payment`. The webhook and the return address are only a hint; what counts is `GetLpResult`.
 - **Never charged for nothing:** a payment that cannot become a confirmed booking (time taken meanwhile, cancelled, paid twice) is recorded, marked in the back office for a refund
-  and emailed to the office. Refunds are made by hand in Cardcom and then marked with "סימון ההחזר כבוצע".
+  and emailed to the office.
+- **Customer's confirmation:** `confirmation.ts` builds the email sent once, when a card payment confirms the booking, in the language the customer paid in. It mentions the invoice
+  only when `CARDCOM_DOCUMENT` is set, and links to "Invoices" in the account. A booking the office confirms by hand sends no email.
+- **Refunds:** the booking's details in the back office list its card payments, each with a full refund button (administrators only). It needs the secret `CARDCOM_API_PASSWORD`,
+  from a Cardcom key that is allowed to refund. A refund is reserved in `private.card_refunds` before Cardcom is asked, so it cannot be sent twice; one that got no clear answer
+  stays blocked until an administrator has looked in Cardcom and says whether it went through. Partial refunds, and refunds of payments made outside the site, are done in Cardcom.
+- **Invoices:** the document's number comes with `GetLpResult` and is kept in `payments.doc_number`; the customer opens it from "Invoices" in their account.
+  The address is asked for again on every opening. The credit document of a refund is opened with `Documents/CreateDocumentUrl`, which needs the API password.
   If Cardcom issued an invoice, a full refund must cancel the document too (`Documents/CancelDoc`: refund and credit document together). Refunding only the transaction
   (`RefundByTransactionId`) issues no document, so after a partial refund the credit document is issued separately.
 - **Page lifetime:** Cardcom closes the page 20 minutes after it is opened (Settings → 4 → 1, by language). Keep it at 20 or less: the time is held for 25.
   Paying again first closes the earlier page (`Interface/RevokeLowProfileDeal.aspx`, from Cardcom's older interface; not in the v11 reference).
+- **Phone:** asked for on Cardcom's page (required, filled in when known) and saved to the booking and the account if they had none.
 - **Webhook:** Cardcom posts JSON from 82.80.227.17/29 and 82.80.222.124/29. The body is not used and the addresses are not checked, because every result is asked for again with `GetLpResult`.
 - **Turn on:** Edge Functions → Secrets: `CARDCOM_TERMINAL`, `CARDCOM_API_NAME`, and `CARDCOM_DOCUMENT=TaxInvoiceAndReceipt` if Cardcom should issue the invoice (needs its Documents module).
   Then `update private.switches set is_on = true where name = 'card_payment'`. Setting it back to `false` stops new payments; one already under way is still recorded.
 - **Try it first:** once the two secrets are in and while the switch is still off, an administrator who is signed in on the site pays for a booking as a customer would.
   Cardcom charges 5 ₪ for real, whatever the room costs, and the booking is confirmed; then refund it in Cardcom and cancel the booking. Other visitors see no change.
   A Cardcom test company works too: its terminal and API name in the same secrets. `SITE_URL` changes where customers return to.
-- The API password is not needed and not stored.
+- The API password is needed only for refunds and for opening credit documents.
 - Pages opened are in `private.card_deals`; Cardcom's transaction number is in `payments.ref` as `CC-<number>`.
 
 ## Ways to sign in
