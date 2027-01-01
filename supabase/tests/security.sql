@@ -31,6 +31,7 @@ begin
     perform pg_temp.want('a visitor cannot read ' || x, pg_temp.refused('anon', 'select * from public.' || x));
   end loop;
   perform pg_temp.want('a visitor cannot hold', pg_temp.refused('anon', format('select public.create_hold(%L, %L, 9, 12)', room, d)));
+  perform pg_temp.want('nobody can ask for a booking without paying', pg_temp.refused('authenticated', 'select public.request_booking(gen_random_uuid())'));
   perform pg_temp.want('a visitor cannot block', pg_temp.refused('anon', format('select public.admin_add_block(%L, %L, 9, 12)', room, d)));
   perform pg_temp.want('availability from minus infinity ends', (select count(*) from public.get_day_slots(room, '-infinity', 14, 'p3')) > 0);
 
@@ -40,6 +41,9 @@ begin
                            'insert into public.payments (amount) values (1)', 'select token from public.payment_methods', 'select public.card_deal_settle(gen_random_uuid(), ''1'', 1)', 'select public.card_payment_on()'] loop
     perform pg_temp.want('a customer cannot: ' || x, pg_temp.refused('authenticated', x));
   end loop;
+  update private.switches set is_on = false where name = 'card_payment';
+  perform pg_temp.want('nothing can be held while customers cannot pay', public.create_hold(room, d, 9, 12) ->> 'err' = 'closed' and not exists (select 1 from public.bookings where email = 'anna@sec.test'));
+  update private.switches set is_on = true where name = 'card_payment';
   b := public.create_hold(room, d, 9, 12) -> 'booking' ->> 'id';
   perform pg_temp.want('a customer can hold', b is not null);
   perform pg_temp.want('a customer cannot record a payment', public.record_payment(b, 350) ->> 'err' = 'auth');
@@ -96,7 +100,6 @@ begin
   perform pg_temp.want('the same hours are not held over and over', public.create_hold(room, d + 1, 9, 12) ->> 'err' = 'rate' and public.create_hold(room, d + 1, 11, 14) ->> 'err' = 'rate');
 
   -- Card payment
-  update private.switches set is_on = true where name = 'card_payment';
   perform pg_temp.login('ben@sec.test');
   select id into u from auth.users where email = 'ben@sec.test';
   b := public.create_hold(room, d + 2, 9, 12) -> 'booking' ->> 'id';

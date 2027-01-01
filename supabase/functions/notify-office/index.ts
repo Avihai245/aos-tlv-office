@@ -25,7 +25,7 @@ function compose(i: Payload) {
     : [["שם", i.name], ["טלפון", i.phone], ["אימייל", i.email], ["מעוניינים ב", i.office || (INTERESTS[text(i.interest)] ?? i.interest)], ["הודעה", i.msg]];
   const rows = all.filter(([, v]) => text(v));
   const link = `${SITE}/admin/${booking ? "bookings" : "inquiries"}`;
-  const note = booking ? "אם לא מאשרים עד המועד הזה, הבקשה פגה והשעות משתחררות." : "";
+  const note = booking ? "אם לא מאשרים עד המועד הזה, הבקשה פגה. השעות לא שמורות עד לתשלום." : "";
   const cells = rows.map(([k, v]) =>
     `<tr><td style="padding:10px 0;border-bottom:1px solid #ece5da;color:#6b645a;width:110px;vertical-align:top">${k}</td><td style="padding:10px 0;border-bottom:1px solid #ece5da;color:#14120f;font-weight:600"><span dir="auto">${esc(v)}</span></td></tr>`).join("");
   const html = `<!doctype html><html lang="he" dir="rtl"><body style="margin:0;background:#f6f1ea;font-family:Arial,sans-serif;font-size:16px;line-height:1.5">

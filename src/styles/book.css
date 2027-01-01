@@ -68,9 +68,6 @@
 .bq-note { font-size: 14px; line-height: 1.5; color: var(--g2) }
 .bq-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 600 inherit var(--font-body); font-size: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px }
 .bq-note .bq-link { min-height: 32px }
-.bq-done { min-height: 0 }
-.bq-recap { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--bg-2); font-size: 16px }
-.bq-recap b { display: block }
 .bq-wait, .bq-none { padding: 14px; border-radius: 14px; background: var(--bg-2); font-size: 15px; line-height: 1.5 }
 .bq-wait a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
 
@@ -83,6 +80,11 @@
   .bq-hours > div { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 12px }
   .bq-last { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 16px 56px; align-items: start }
   .bq-last > .bq-q { grid-column: 1 / -1 }
-  .bq-done { max-width: 520px }
 }
 @media (min-width: 900px) { .bk { padding: 32px } }
+
+/* Not open yet: a short word and a form for the visitor's details (the form is laid out in home.css, which the landing page does not load) */
+.bq-soon { font-size: 17px; color: var(--g1) }
+.bq-soon b { color: var(--ink) }
+.bq .con-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px }
+.bq .con-form .full { grid-column: 1 / -1 }

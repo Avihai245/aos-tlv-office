@@ -10,7 +10,7 @@ import { LpTracker } from "@/components/lp/lp-tracker";
 import { SavedLang } from "@/components/saved-lang";
 import { getT, isLang } from "@/i18n";
 import { contactLinks, mapQuery, siteText } from "@/lib/contact";
-import { getSite } from "@/lib/data";
+import { canPayByCard, getSite } from "@/lib/data";
 import { addDays, anyStart, imgSrc, money, todayKey } from "@/lib/format";
 import { ROOM_ICONS, roomCopy } from "@/lib/lp-copy";
 import { pageMeta } from "@/lib/seo";
@@ -47,9 +47,12 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
   const sp = await searchParams;
   const he = lang === "he";
   const t = getT(lang);
-  const c = roomCopy(lang);
+  const open = roomCopy(lang);
   const arrow = he ? "←" : "→";
-  const site = await getSite();
+  const [site, payable] = await Promise.all([getSite(), canPayByCard()]);
+  // While customers cannot pay by card the booking card takes their details instead, and the buttons that lead to it say so.
+  const leave = he ? "להשארת פרטים" : "Leave details";
+  const c = payable === false ? { ...open, ctaTop: leave, priceCta: leave } : open;
   const today = todayKey();
   const { settings, packages } = site;
   const room = site.rooms[0];
@@ -101,9 +104,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
     ? [
         {
           q: he ? "מתי ההזמנה מאושרת?" : "When is my booking confirmed?",
-          a: he
-            ? "אחרי שליחת הבקשה ניצור קשר להשלמת התשלום. ההזמנה מאושרת והשעות נשמרות לכם רק לאחר אימות התשלום."
-            : "After you send the request we contact you to complete payment. The booking is confirmed, and the hours are yours, only once payment is verified.",
+          a: he ? "מיד עם התשלום. השעות נשמרות לכם רק לאחר שההזמנה שולמה." : "As soon as it is paid. The hours are yours only once the booking has been paid for.",
         },
         {
           q: he ? "אפשר לבטל?" : "Can I cancel?",
@@ -152,6 +153,7 @@ export default async function MeetingRoomLanding({ params, searchParams }: PageP
                 initial={initial}
                 nextPath={`/${lang}/lp/meeting-room`}
                 source="lp-room"
+                payable={payable}
               />
             ) : (
               <div id="book" className="lp-book">

@@ -13,15 +13,15 @@ async function ask() {
   return fetch(url, { headers: token ? { ...headers, Authorization: `Bearer ${token}` } : headers, signal: AbortSignal.timeout(4000) });
 }
 
-let known: Promise<boolean> | null = null;
+let known: Promise<boolean | null> | null = null;
 
-/** Whether customers can pay by card on the site right now. If it cannot be asked the answer is no, and a booking request is sent as before. */
-export function cardPaymentOn(): Promise<boolean> {
+/** Whether customers can pay by card on the site right now; null when that could not be asked. */
+function cardPaymentOn(): Promise<boolean | null> {
   known ??= ask()
     .then(async (r) => (await r.json()).ready === true)
     .catch(() => {
       known = null;
-      return false;
+      return null;
     });
   return known;
 }

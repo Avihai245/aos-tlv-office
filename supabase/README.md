@@ -8,7 +8,7 @@ it reads what RLS allows and calls the RPCs below. Migrations in `migrations/` a
 - Public catalogue: `rooms`, `room_hours` (no row = closed), `packages` (`p3` 3h, `half` 5h: every half hour; `day` 9h: from 09:00), `offices`, `settings`.
 - `bookings`: one calendar for every channel (web, landing pages, member, tenant hourly, manual). Times are `timestamptz`, interpreted in `Asia/Jerusalem`.
   `bookings_no_overlap` (GiST exclusion) makes double booking impossible for holds and confirmed bookings, and keeps 15 minutes between two meetings (`private.busy`); a block may touch a meeting; triggers make blocks and bookings mutually exclusive.
-  Hours are reserved only once paid: a request (`pending_payment`) does not close the calendar, and the first payment or office confirmation gets the hours (the other gets `conflict`).
+  Hours are reserved only once paid, and a booking can no longer be requested without paying; an older request (`pending_payment`) does not close the calendar, and the first payment or office confirmation gets the hours (the other gets `conflict`).
   A hold is not renewed by asking again, the same hours are held for one person at most 4 times a day, and an office block or manual booking takes over a hold nobody is paying for.
   Expired holds are released by `private.sweep_expired()` (every write path + pg_cron every minute).
 - Private to admins: `office_admin` (tenant contact, notes), `price_rules`, `blocks`, `ticket_internal`, `inquiries`, `audit_log`, `lp_views`.
@@ -19,8 +19,8 @@ it reads what RLS allows and calls the RPCs below. Migrations in `migrations/` a
 |---|---|---|
 | `get_day_slots(room, from, days, pkg)` → rows `day,start_hour,end_hour,pkg,state,price,total` | anon, authenticated | – (state: free, held, booked, blocked, past, members_only) |
 | `quote_booking(room, date, start, end)` | anon, authenticated | room, slot |
-| `create_hold(room, date, start, end, source, utm)` | authenticated | auth, room, price, slot, window, sameday, lead, taken, limit, rate |
-| `request_booking(id)`, `release_hold(id)` | owner | auth, nf, expired |
+| `create_hold(room, date, start, end, source, utm)` | authenticated | closed (card payment is off), auth, room, price, slot, window, sameday, lead, taken, limit, rate |
+| `release_hold(id)` | owner | auth, nf, expired |
 | `cancel_booking(id, reason)` | owner or admin | auth, nf, status, late |
 | `tenant_book(date, start, hours)` | office tenant | auth, tenant, room, slot, window, taken, hours (more than the rent includes) |
 | `request_membership()`, `cancel_membership()`, `resume_membership()` | customer | auth, nf, status |
@@ -63,7 +63,7 @@ The database proves itself to the function with the Vault secret `notify_secret`
 
 ## Card payment (Cardcom)
 The Edge Function `functions/cardcom` (deploy with JWT verification off) opens Cardcom's hosted payment page for a booking and confirms the booking once it is paid.
-Card details never pass through the site. While it is off, the site sends booking requests exactly as before.
+Card details never pass through the site. Customers book only by paying: while it is off, `create_hold` answers `closed` and the site shows a form for the visitor's details instead of the calendar; switching it on opens booking again (within a minute or two).
 - **Flow:** `create_hold` → `start` (keeps the time for at least 25 more minutes, `LowProfile/Create`) → the customer pays at Cardcom → webhook, and also the return to
   `/booking/<ref>?pay=done` → `LowProfile/GetLpResult` → `card_deal_settle` → `record_payment`. The webhook and the return address are only a hint; what counts is `GetLpResult`.
 - **Never charged for nothing:** a payment that cannot become a confirmed booking (time taken meanwhile, cancelled, paid twice) is recorded, marked in the back office for a refund

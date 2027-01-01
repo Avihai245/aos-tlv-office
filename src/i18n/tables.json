@@ -1,5 +1,9 @@
 {
  "err": {
+  "closed": {
+   "he": "ההזמנה באתר עדיין לא פתוחה. אפשר להשאיר פרטים בדף החדר ונחזור אליכם.",
+   "en": "Booking on the site is not open yet. Leave your details on the room page and we will get back to you."
+  },
   "bad": {
    "he": "אימייל או סיסמה שגויים",
    "en": "Wrong email or password"

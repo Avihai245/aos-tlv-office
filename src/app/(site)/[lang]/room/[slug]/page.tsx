@@ -9,7 +9,7 @@ import { RoomGallery } from "@/components/room-gallery";
 import { getT, isLang, tr } from "@/i18n";
 import { availOf } from "@/lib/availability";
 import { mapQuery, siteText } from "@/lib/contact";
-import { getSite } from "@/lib/data";
+import { canPayByCard, getSite } from "@/lib/data";
 import { addDays, fixRanges, imgSrc, money, todayKey } from "@/lib/format";
 import { buildFaqs } from "@/lib/faq";
 import { breadcrumbSchema, faqSchema, graph, roomSchema } from "@/lib/schema";
@@ -48,7 +48,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
   const sp = await searchParams;
   const t = getT(lang);
   const he = lang === "he";
-  const site = await getSite();
+  const [site, payable] = await Promise.all([getSite(), canPayByCard()]);
   const { settings, packages } = site;
   const room = site.rooms.find((r) => r.slug === slug);
   if (!room) {
@@ -86,7 +86,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
     { k: tr(lang, "אישור לאחר תשלום", "Confirmed after payment"), v: tr(lang, `השעות נשמרות לכם ל־${settings.holdMinutes} דקות בזמן ההזמנה.`, `Your hours are held for ${settings.holdMinutes} minutes while you book.`) },
     { k: tr(lang, "ביטול", "Cancellation"), v: tr(lang, `עד ${settings.cancelHours} שעות לפני הפגישה, מהחשבון שלכם.`, `Up to ${settings.cancelHours} hours before, from your account.`) },
   ];
-  const faqs = buildFaqs(lang, { room, offices: site.offices, settings });
+  const faqs = buildFaqs(lang, { room, offices: site.offices, settings, payable });
   const pageUrl = langUrl(lang, `/room/${room.slug}`);
   const where = [
     { k: t.capL, v: `${room.capacity} ${t.seats}` },
@@ -149,6 +149,7 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[la
             nextPath={roomPath(lang, room)}
             source="web"
             fromPrice={room.price}
+            payable={payable}
           />
         </div>
 
