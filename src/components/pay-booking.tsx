@@ -25,14 +25,14 @@ export function PayBooking({ id, lang, t, total, payable, back }: { id: string; 
       for (let i = 0; i < (back === "done" ? 4 : 1); i++) {
         if (i) await new Promise((r) => setTimeout(r, 2500));
         if (!live) return;
-        if ((await checkCardPayment(id)) !== "open") return router.refresh();
+        if ((await checkCardPayment(id, lang)) !== "open") return router.refresh();
       }
       if (live) setChecking(false);
     })();
     return () => {
       live = false;
     };
-  }, [back, id, router]);
+  }, [back, id, lang, router]);
 
   if (checking) return <p role="status">{tr(lang, "בודקים את התשלום…", "Checking the payment…")}</p>;
   const note =

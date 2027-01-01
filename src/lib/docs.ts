@@ -19,7 +19,6 @@ export function docItems(kind: DocKind, lang: Lang, settings: Settings): { h: st
       .replaceAll("{cl}", contact)
       .replaceAll("{co}", contact)
       .replaceAll("{holdMinutes}", String(settings.holdMinutes))
-      .replaceAll("{requestHours}", String(settings.requestHours))
       .replaceAll("{cancelHours}", String(settings.cancelHours));
 
   let items: Item[];

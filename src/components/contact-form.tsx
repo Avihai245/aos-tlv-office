@@ -5,8 +5,8 @@ import { errText, tr, type Dict, type Lang } from "@/i18n";
 import { emailOk, phoneOk } from "@/lib/format";
 import { getUtm, track } from "@/lib/track";
 
-export function ContactForm({ lang, t, source = "home" }: { lang: Lang; t: Dict; source?: string }) {
-  const [type, setType] = useState(0);
+export function ContactForm({ lang, t, source = "home", roomOnly }: { lang: Lang; t: Dict; source?: string; /** about the meeting room, so the subject is not asked */ roomOnly?: boolean }) {
+  const [type, setType] = useState(roomOnly ? 1 : 0);
   const [f, setF] = useState({ name: "", phone: "", email: "", msg: "" });
   const [err, setErr] = useState("");
   const [sent, setSent] = useState(false);
@@ -53,16 +53,18 @@ export function ContactForm({ lang, t, source = "home" }: { lang: Lang; t: Dict;
   }
   return (
     <form onSubmit={submit} noValidate className="con-form">
-      <fieldset className="full" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: 15, fontWeight: 500, color: "var(--g1)", marginBottom: 8 }}>{t.conType}</legend>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {[t.ct1, t.ct2].map((label, i) => (
-            <button key={label} type="button" className="chip-btn" aria-pressed={type === i} onClick={() => setType(i)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {!roomOnly && (
+        <fieldset className="full" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend style={{ fontSize: 15, fontWeight: 500, color: "var(--g1)", marginBottom: 8 }}>{t.conType}</legend>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {[t.ct1, t.ct2].map((label, i) => (
+              <button key={label} type="button" className="chip-btn" aria-pressed={type === i} onClick={() => setType(i)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div className="field">
         <label htmlFor="c-name">{t.fName}</label>
         <input id="c-name" className="input" autoComplete="name" enterKeyHint="next" value={f.name} onChange={set("name")} />
@@ -77,7 +79,7 @@ export function ContactForm({ lang, t, source = "home" }: { lang: Lang; t: Dict;
       </div>
       <div className="field full">
         <label htmlFor="c-msg">{t.fMsgOpt}</label>
-        <textarea id="c-msg" className="input" rows={3} placeholder={tr(lang, "למשל: כמה אנשים, ממתי", "E.g. team size, move-in date")} value={f.msg} onChange={set("msg")} />
+        <textarea id="c-msg" className="input" rows={3} placeholder={roomOnly ? tr(lang, "למשל: איזה יום, באיזו שעה, כמה אנשים", "E.g. which day, what time, how many people") : tr(lang, "למשל: כמה אנשים, ממתי", "E.g. team size, move-in date")} value={f.msg} onChange={set("msg")} />
       </div>
       {err && (
         <div role="alert" className="alert full">

@@ -1,9 +1,10 @@
 import { payText, statusText } from "@/i18n";
-import { bookingView, getRoomNames, money, type BookingRow } from "@/lib/admin";
+import { bookingView, getRoomNames, money, nowMs, type BookingRow } from "@/lib/admin";
 import { sourceLabel } from "@/lib/admin-meta";
 import { fmtDateTime, fmtLong } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { BookingActions } from "./booking-actions";
+import { CardRefund } from "./card-refund";
 import { Dl, Drawer, Tag, bookingTone } from "./ui";
 
 /** Booking details, status history and the staff actions, for the `?b=` search parameter. */
@@ -41,6 +42,7 @@ export async function BookingDrawer({ id, closeHref }: { id: string; closeHref: 
           ...(b.expires_at && ["hold", "pending_payment"].includes(b.status) ? ([["בתוקף עד", fmtDateTime(b.expires_at, "he")]] as [string, string][]) : []),
         ]}
       />
+      {["paid", "refund_pending", "refunded"].includes(b.pay) && <CardRefund key={b.id} booking={b.id} canCancel={b.status === "confirmed" && new Date(b.ends_at).getTime() > nowMs()} />}
       <BookingActions b={{ id: b.id, status: b.status, pay: b.pay, total: Number(b.total), userId: b.user_id }} />
       <div className="sect hist">
         <h3>היסטוריית סטטוסים</h3>

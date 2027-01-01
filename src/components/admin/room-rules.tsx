@@ -12,7 +12,7 @@ const BOOKING: Rule[] = [
   { key: "cancelHours", label: "עד כמה שעות לפני אפשר לבטל באתר", hint: "אחרי זה רק אתם יכולים לבטל", min: 0, max: 168 },
   { key: "samedayLeadHours", label: "שעות התראה להזמנה לאותו יום", hint: "הזמנה לאותו יום פתוחה למנויים בלבד", min: 0, max: 24, step: 0.5 },
   { key: "holdMinutes", label: "דקות שהשעה נשמרת בזמן ההזמנה", hint: "5 עד 30", min: 5, max: 30 },
-  { key: "requestHours", label: "שעות שבקשה ממתינה לאישור שלכם", hint: "אחרי זה השעה משתחררת", min: 1, max: 72 },
+  { key: "requestHours", label: "שעות שבקשה ממתינה לאישור שלכם", hint: "אחרי זה הבקשה פגה. בקשה שלא שולמה לא תופסת את השעה", min: 1, max: 72 },
 ];
 const MEMBER: Rule[] = [
   { key: "memberPrice", label: "מחיר מנוי חודשי (₪)", hint: "לפני מע״מ", min: 0, max: 100000 },

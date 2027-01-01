@@ -119,3 +119,18 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const uid = await getUid();
   return uid ? loadViewer(await createClient(), uid) : null;
 });
+
+const askCard = unstable_cache(
+  async (): Promise<boolean> => {
+    const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/cardcom`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! }, signal: AbortSignal.timeout(3000) });
+    const { ready } = (await r.json()) as { ready?: unknown };
+    // Thrown, so that a failed answer is not kept.
+    if (typeof ready !== "boolean") throw new Error(`cardcom: ${r.status}`);
+    return ready;
+  },
+  ["card-on"],
+  { revalidate: 60 },
+);
+
+/** Whether customers can pay by card, and so book the room on the site (see src/components/book-room.tsx); null when it could not be asked. */
+export const canPayByCard = cache(() => askCard().catch(() => null));

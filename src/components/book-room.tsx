@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errText, tr, type Dict, type Lang } from "@/i18n";
-import { cardPaymentOn, payByCard, useCardPayment } from "@/lib/card-payment";
-import { addDays, fmtLong, fmtMon, hm, money, parseKey, phoneOk, range, todayKey } from "@/lib/format";
+import { payByCard, useCardPayment } from "@/lib/card-payment";
+import { addDays, fmtLong, fmtMon, hm, money, parseKey, range, todayKey } from "@/lib/format";
 import { liveSlots } from "@/lib/slots-client";
 import { createClient } from "@/lib/supabase/client";
 import { getUtm, track } from "@/lib/track";
@@ -13,8 +13,9 @@ import type { Pkg, Slot } from "@/lib/types";
 import { bookingPath } from "@/lib/urls";
 import { refreshViewer, useViewer } from "@/lib/viewer-client";
 import { AuthPanel } from "./auth-panel";
+import { ContactForm } from "./contact-form";
 
-export type BookCfg = { windowDays: number; requestHours: number; cancelHours: number; taxMode: "none" | "included" | "added" };
+export type BookCfg = { windowDays: number; cancelHours: number; taxMode: "none" | "included" | "added" };
 /** A choice carried in the address (?d=&p=&s=): links from other pages, and the way back from Google or an email link. */
 export type BookPick = { date: string | null; start: number | null; pkg: string | null };
 
@@ -29,9 +30,9 @@ const STEPS: Step[] = ["day", "hours", "details"];
  * Booking the meeting room, on the room page and on its landing page, one question on the screen at a time: which day, which hours, then
  * a summary with the payment button. A tap on a day or on a start time moves on by itself; the steps at the top, the arrow and "change" go back.
  * Only days and hours that can really be booked are shown, each with its final price. Someone who is not signed in does that in the last
- * step. The phone number never stands in the way of paying: the payment page asks for it next to the card. Only a request without payment
- * asks for it here, next to the button that sends it, because the office has to call. The slot is held (create_hold) when the visitor
- * goes on to pay; while card payment is off the same button sends a booking request instead.
+ * step; the payment page asks for the phone number, next to the card. The slot is held (create_hold) when the visitor goes on to pay.
+ * Hours are sold only against payment, so while customers cannot pay by card there is nothing to book here: the card says so and takes
+ * their details instead. The database refuses as well. It opens by itself once card payment is switched on.
  */
 export function BookRoom({
   lang,
@@ -45,6 +46,7 @@ export function BookRoom({
   nextPath,
   source,
   fromPrice,
+  payable,
   className,
 }: {
   lang: Lang;
@@ -61,29 +63,29 @@ export function BookRoom({
   source: "web" | "lp-room";
   /** shows a bar at the bottom of phones, with this price, while the booking card is off screen */
   fromPrice?: number;
+  /** whether customers could pay by card when the page was rendered; null when that could not be asked */
+  payable: boolean | null;
   className: string;
 }) {
   const he = lang === "he";
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const { viewer, ready, signedIn } = useViewer();
-  const cardOn = useCardPayment();
+  const cardOn = useCardPayment() ?? payable;
   const where = source === "web" ? { page: "room" } : { lp: "meeting_room" };
 
   const [today, setToday] = useState(renderedDay);
   const [free, setFree] = useState(initialFree);
   const [pickedDay, setPickedDay] = useState(initial.date);
   const [picked, setPicked] = useState<Slot | null>(() => initialFree.find((s) => s.day === initial.date && s.start === initial.start && s.pkg === initial.pkg) ?? null);
-  const [step, setStep] = useState<Step | "done">(picked ? "details" : initial.date && initialFree.some((s) => s.day === initial.date) ? "hours" : "day");
+  const [step, setStep] = useState<Step>(picked ? "details" : initial.date && initialFree.some((s) => s.day === initial.date) ? "hours" : "day");
   const [move, setMove] = useState<"on" | "back" | undefined>();
   const [wanted, setWanted] = useState<string | null>(initial.pkg);
   const [pageState, setPage] = useState<number | null>(null);
   const [localUid, setLocalUid] = useState<string | null>(null);
-  const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [waiting, setWaiting] = useState<{ ref: string; day: string } | null>(null);
-  const [done, setDone] = useState<{ ref: string; when: React.ReactNode; total: string } | null>(null);
 
   const uid = viewer?.id ?? localUid;
 
@@ -123,7 +125,7 @@ export function BookRoom({
   // The last open hours of the chosen day may have just been taken: ask for a day again.
   const view = step === "hours" && !day ? "day" : step;
   // While details are filled in the choice stays as it was made; if it has been taken since, the database says so when it is held.
-  const chosen = picked && (open.find((s) => same(s, picked)) ?? (step === "details" || step === "done" ? picked : null));
+  const chosen = picked && (open.find((s) => same(s, picked)) ?? (step === "details" ? picked : null));
 
   const pages = Math.max(1, Math.ceil(days.length / PER_PAGE));
   const page = Math.min(pageState ?? Math.floor(Math.max(0, day ? days.indexOf(day) : 0) / PER_PAGE), pages - 1);
@@ -144,14 +146,11 @@ export function BookRoom({
   );
   const total = chosen ? money(chosen.total) : "";
   const vat = cfg.taxMode === "none" ? "" : ` ${tr(lang, "כולל מע״מ", "incl. VAT")}`;
-  const wait = tr(lang, "רגע…", "One moment…");
-  const payLabel = cardOn ? tr(lang, "לתשלום", "Pay") : tr(lang, "שליחת בקשת הזמנה", "Send booking request");
-  const needPhone = cardOn === false && !viewer?.phone;
 
   const toCard = () => document.getElementById("book")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   function go(to: Step) {
-    setMove(STEPS.indexOf(to) < STEPS.indexOf(view as Step) ? "back" : "on");
+    setMove(STEPS.indexOf(to) < STEPS.indexOf(view) ? "back" : "on");
     setErr("");
     setStep(to);
   }
@@ -170,7 +169,7 @@ export function BookRoom({
   useEffect(() => {
     const click = (e: MouseEvent) => {
       const id = (e.target as Element | null)?.closest?.("[data-pkg]")?.getAttribute("data-pkg");
-      if (!id || busy || step === "done") return;
+      if (!id || busy) return;
       setWanted(id);
       setPicked(null);
       setErr("");
@@ -179,7 +178,7 @@ export function BookRoom({
     };
     document.addEventListener("click", click);
     return () => document.removeEventListener("click", click);
-  }, [busy, step]);
+  }, [busy]);
 
   async function book() {
     if (!chosen) return;
@@ -201,24 +200,10 @@ export function BookRoom({
       }
       return fail(code);
     }
-    if (await cardPaymentOn()) {
-      const code = await payByCard(h.booking.id, lang);
-      if (code) {
-        fail(code);
-        if (code === "gen") setErr(tr(lang, "עמוד התשלום לא נפתח ולא בוצע חיוב. השעות שמורות לכם לכמה דקות, אפשר לנסות שוב.", "The payment page did not open and nothing was charged. Your hours are held for a few minutes, so you can try again."));
-      }
-      return; // otherwise on the way to the payment page
-    }
-    const req = await supabase.rpc("request_booking", { p_booking: h.booking.id });
-    const r = (req.data ?? {}) as { err?: string; booking?: { ref: string; total: number } };
-    if (req.error || r.err || !r.booking) return fail(req.error ? "gen" : r.err ?? "gen");
-    setBusy(false);
-    const value = Number(r.booking.total) || chosen.total;
-    setDone({ ref: r.booking.ref, when, total: money(value) });
-    setMove("on");
-    setStep("done");
-    track("booking_request_submit", { ...where, value, currency: "ILS" });
-    toCard();
+    const code = await payByCard(h.booking.id, lang);
+    if (!code) return; // on the way to the payment page
+    fail(code);
+    if (code === "gen") setErr(tr(lang, "עמוד התשלום לא נפתח ולא בוצע חיוב. השעות שמורות לכם לכמה דקות, אפשר לנסות שוב.", "The payment page did not open and nothing was charged. Your hours are held for a few minutes, so you can try again."));
   }
 
   function pickHours(s: Slot) {
@@ -228,46 +213,31 @@ export function BookRoom({
     go("details");
   }
 
-  // After signing in or up: go on at once, unless a request still needs a phone number.
+  // After signing in or up: go on at once.
   async function afterAuth() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     setLocalUid(u.user.id);
     void refreshViewer();
     router.refresh();
-    const { data: p } = await supabase.from("profiles").select("phone").eq("id", u.user.id).maybeSingle();
-    if (p?.phone || (await cardPaymentOn())) await book();
+    await book();
   }
 
   async function submitDetails(e: React.FormEvent) {
     e.preventDefault();
     if (!uid || busy) return;
-    if (needPhone) {
-      if (!phoneOk(phone)) return setErr(errText("phone", lang));
-      setBusy(true);
-      const { error } = await supabase.from("profiles").update({ phone: phone.trim() }).eq("id", uid);
-      if (error) {
-        setBusy(false);
-        return setErr(errText("gen", lang));
-      }
-    }
     await book();
   }
 
   async function signOut() {
     await supabase.auth.signOut();
     setLocalUid(null);
-    setPhone("");
     setWaiting(null);
     void refreshViewer();
     router.refresh();
   }
 
-  const payNote = cardOn
-    ? tr(lang, "משלמים בעמוד מאובטח של קארדקום, וההזמנה מאושרת מיד.", "You pay on a secure Cardcom page and the booking is confirmed at once.")
-    : cardOn === false
-      ? tr(lang, `לא מתבצע חיוב כעת. המועד נשמר ל־${cfg.requestHours} שעות וניצור קשר לתשלום.`, `Nothing is charged now. We hold the time for ${cfg.requestHours} hours and contact you to complete payment.`)
-      : "";
+  const payNote = tr(lang, "משלמים בעמוד מאובטח של קארדקום, וההזמנה מאושרת מיד.", "You pay on a secure Cardcom page and the booking is confirmed at once.");
   const cancelNote = tr(lang, `ביטול ללא עלות עד ${cfg.cancelHours} שעות לפני.`, `Free cancellation up to ${cfg.cancelHours} hours before.`);
   const account = viewer && (
     <p className="bq-note">
@@ -283,8 +253,8 @@ export function BookRoom({
     </p>
   );
 
-  const stepNames: Record<Step, string> = { day: tr(lang, "יום", "Day"), hours: tr(lang, "שעות", "Hours"), details: cardOn === false ? tr(lang, "שליחה", "Send") : tr(lang, "תשלום", "Payment") };
-  const at = STEPS.indexOf(view as Step);
+  const stepNames: Record<Step, string> = { day: tr(lang, "יום", "Day"), hours: tr(lang, "שעות", "Hours"), details: tr(lang, "תשלום", "Payment") };
+  const at = STEPS.indexOf(view);
   const question = (text: React.ReactNode, back?: Step) => (
     <div className="bq-q">
       {back && (
@@ -309,12 +279,29 @@ export function BookRoom({
     </div>
   );
 
+  const title = tr(lang, "הזמנת חדר הישיבות", "Book the meeting room");
+  if (cardOn === false) {
+    return (
+      <>
+        <section id="book" aria-labelledby="bq-h" className={`bq ${className}`}>
+          <h2 id="bq-h">{title}</h2>
+          <p className="bq-soon">
+            <b>{tr(lang, "ההזמנה באתר תיפתח בקרוב.", "Booking on the site opens soon.")}</b>{" "}
+            {tr(lang, "בינתיים אפשר להשאיר פרטים ונחזור אליכם לתיאום מועד.", "Until then, leave your details and we will get back to you to arrange a time.")}
+          </p>
+          <ContactForm lang={lang} t={t} source={source === "web" ? "room" : source} roomOnly />
+        </section>
+        {fromPrice !== undefined && <BookBar title={money(fromPrice)} sub={t.perBlock3} cta={tr(lang, "להשארת פרטים", "Leave details")} go={toCard} />}
+      </>
+    );
+  }
+
   return (
     <>
       <section id="book" aria-labelledby="bq-h" className={`bq ${className}`}>
-        <h2 id="bq-h">{view === "done" ? tr(lang, "בקשת ההזמנה התקבלה", "Booking request received") : tr(lang, "הזמנת חדר הישיבות", "Book the meeting room")}</h2>
+        <h2 id="bq-h">{title}</h2>
 
-        {view !== "done" && days.length > 0 && (
+        {days.length > 0 && (
           <ol className="bq-steps">
             {STEPS.map((k, i) => (
               <li key={k} data-on={i <= at || undefined}>
@@ -441,15 +428,9 @@ export function BookRoom({
               )}
               {uid && (
                 <form onSubmit={submitDetails} noValidate className="bq-go">
-                  {needPhone && (
-                    <div className="field">
-                      <label htmlFor="bq-ph">{tr(lang, "טלפון, כדי שנוכל לעדכן אתכם", "Phone, so we can update you")}</label>
-                      <input id="bq-ph" className="input ltr-in" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" value={phone} onChange={(e) => (setPhone(e.target.value), setErr(""))} />
-                    </div>
-                  )}
                   {alert}
-                  <button type="submit" className="btn btn-gold" disabled={busy || cardOn === null} data-cta="send_request">
-                    {busy || cardOn === null ? wait : `${payLabel} · ${total}`}
+                  <button type="submit" className="btn btn-gold" disabled={busy} data-cta="pay">
+                    {busy ? tr(lang, "רגע…", "One moment…") : `${tr(lang, "לתשלום", "Pay")} · ${total}`}
                   </button>
                   <p className="bq-note">
                     {payNote} {cancelNote}
@@ -459,23 +440,6 @@ export function BookRoom({
               )}
               {!uid && alert}
             </div>
-          </div>
-        )}
-
-        {view === "done" && done && (
-          <div role="status" className="bq-stage bq-done" data-move={move}>
-            <div className="bq-recap">
-              <span>
-                <b>{done.when}</b>
-                {done.total}
-                {vat}
-              </span>
-              <bdi dir="ltr">{done.ref}</bdi>
-            </div>
-            <p className="bq-note">{tr(lang, `ניצור קשר להשלמת התשלום, וההזמנה תאושר לאחר אימותו. המועד שמור עבורכם ${cfg.requestHours} שעות.`, `We will contact you to complete payment, and the booking is confirmed once it is verified. The time is held for you for ${cfg.requestHours} hours.`)}</p>
-            <Link href={bookingPath(lang, done.ref)} className="btn btn-dark">
-              {tr(lang, "לפרטי ההזמנה", "Booking details")}
-            </Link>
           </div>
         )}
       </section>

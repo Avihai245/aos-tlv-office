@@ -16,7 +16,7 @@ import { SavedLang } from "@/components/saved-lang";
 import { getT, isLang, tr } from "@/i18n";
 import { slotsView } from "@/lib/availability";
 import { contactLinks, mapQuery, siteText } from "@/lib/contact";
-import { getSite } from "@/lib/data";
+import { canPayByCard, getSite } from "@/lib/data";
 import { fixRanges, imgSrc, money, nowMs, todayKey } from "@/lib/format";
 import { officeView } from "@/lib/office-view";
 import { buildFaqs } from "@/lib/faq";
@@ -68,7 +68,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const t = getT(lang);
   const he = lang === "he";
   const arrow = he ? "←" : "→";
-  const site = await getSite();
+  const [site, payable] = await Promise.all([getSite(), canPayByCard()]);
   const { settings, offices } = site;
   const c = settings.content;
   const s = siteText(c, lang);
@@ -108,7 +108,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     [["מיקום במרכז העסקים", "Business-district address"], [s.address, s.address]],
   ].map(([a, b]) => ({ title: tr(lang, a[0], a[1]), body: tr(lang, b[0], b[1]) }));
 
-  const faqs = buildFaqs(lang, { room, offices, settings });
+  const faqs = buildFaqs(lang, { room, offices, settings, payable });
 
   const links = contactLinks(c);
   const q = mapQuery(c.addressHe || s.address);
@@ -127,7 +127,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <HeroVideo src={HERO_VIDEO === "vimeo" ? undefined : HERO_VIDEO} />
           <div className="hero-shade" />
         </div>
-        <HeroNext label={t.nextFreeL} />
+        {payable !== false && <HeroNext label={t.nextFreeL} />}
         <div className="hero-in">
           <div className="hero-col">
             <p className="hero-kicker">
@@ -213,7 +213,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                     </li>
                   ))}
                 </ul>
-                <NextSlots title={t.nextSlotsT} />
+                {payable !== false && <NextSlots title={t.nextSlotsT} />}
                 <div className="room-cta">
                   <div style={{ paddingTop: 16 }}>
                     <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>

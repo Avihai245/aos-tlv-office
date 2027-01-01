@@ -6,8 +6,8 @@ import type { Office, Room, Settings } from "./types";
 export type Faq = { q: string; a: string };
 
 /** One list of questions and answers, used both for the visible FAQ and for its structured data. */
-export function buildFaqs(lang: Lang, ctx: { room?: Room; offices: Office[]; settings: Settings }): Faq[] {
-  const { room, offices, settings } = ctx;
+export function buildFaqs(lang: Lang, ctx: { room?: Room; offices: Office[]; settings: Settings; /** canPayByCard() */ payable: boolean | null }): Faq[] {
+  const { room, offices, settings, payable } = ctx;
   const s = siteText(settings.content, lang);
   const he = lang === "he";
   // Plain text for structured data; the page wraps clock ranges for right-to-left display when it renders them.
@@ -45,11 +45,14 @@ export function buildFaqs(lang: Lang, ctx: { room?: Room; offices: Office[]; set
 
   list.push({
     q: tr(lang, "איך מזמינים חדר ישיבות?", "How do I book a meeting room?"),
-    a: tr(
-      lang,
-      "בוחרים יום, אורך (3 שעות, חצי יום או יום מלא) ושעת התחלה, מתחברים לחשבון ושולחים בקשת הזמנה. ההזמנה מאושרת לאחר אימות התשלום.",
-      "Choose a day, a length (3 hours, half day or full day) and a start time, sign in and send a booking request. It is confirmed once payment is verified.",
-    ),
+    a:
+      payable === false
+        ? tr(lang, "ההזמנה באתר תיפתח בקרוב. בינתיים משאירים פרטים בדף החדר ונחזור לתיאום מועד.", "Booking on the site opens soon. Until then, leave your details on the room page and we will get back to you to arrange a time.")
+        : tr(
+            lang,
+            "בוחרים יום, אורך (3 שעות, חצי יום או יום מלא) ושעת התחלה, מתחברים לחשבון ומשלמים בכרטיס. ההזמנה מאושרת מיד עם התשלום.",
+            "Choose a day, a length (3 hours, half day or full day) and a start time, sign in and pay by card. The booking is confirmed as soon as it is paid.",
+          ),
   });
   list.push({
     q: tr(lang, "האם אפשר לבטל הזמנה?", "Can I cancel a booking?"),
